@@ -60,8 +60,9 @@ import { renderRoutes } from '@/helper'
 import { useTooltip } from '@/helper/tooltip'
 import router from '@/router'
 import { isSidebarCollapsed, showStatisticsWhenSidebarCollapsed } from '@/store/settings'
+import { useResizeObserver } from '@vueuse/core'
 import { twMerge } from 'tailwind-merge'
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import OverviewCarousel from './OverviewCarousel.vue'
@@ -73,6 +74,15 @@ const emit = defineEmits<{
 }>()
 
 const sidebarRef = ref<HTMLDivElement>()
+const navRef = ref<HTMLDivElement>()
+const menuRef = ref<HTMLUListElement>()
+const indicatorReady = ref(false)
+const indicatorStyle = ref({
+  height: '0px',
+  opacity: '0',
+  transform: 'translate3d(0, 0, 0)',
+  width: '0px',
+})
 const { showTip } = useTooltip()
 const { t } = useI18n()
 
@@ -92,6 +102,7 @@ const navigateRoute = (name: string) => {
 
 const handleTransitionEnd = (e: TransitionEvent) => {
   if (e.target !== sidebarRef.value || e.propertyName !== 'width') return
+  syncTabIndicator()
   emit('transitionend')
 }
 </script>

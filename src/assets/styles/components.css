@@ -3,21 +3,18 @@ div {
 }
 
 .text-main {
-  @apply text-primary;
+  @apply text-base-content;
 }
 
 .search-highlight {
   @apply rounded-xs bg-yellow-300 text-black;
 }
 
-[data-theme='dark'] .text-main {
-  color: oklch(72% 0.233 277.117);
-}
-[data-theme='lofi'] .text-main,
-[data-theme='wireframe'] .text-main,
-[data-theme='business'] .text-main,
-[data-theme='black'] .text-main {
-  @apply text-info;
+[data-theme='light-neutral'],
+[data-theme='dark-neutral'] {
+  --color-low-latency: oklch(0.551 0.08 167);
+  --color-medium-latency: oklch(0.72 0.14 85);
+  --color-high-latency: oklch(0.56 0.17 22);
 }
 
 /* iOS 26 / Material 3 floating pill dock — compact app-layer liquid glass.
@@ -228,7 +225,7 @@ div {
   .setting-item-label {
     @apply flex-1 text-[15px] font-medium;
     svg {
-      @apply inline-block;
+      @apply text-base-content/40 inline-block;
     }
   }
 }

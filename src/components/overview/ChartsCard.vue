@@ -77,7 +77,10 @@
             :tooltip-formatter="connTooltipFormatter"
           />
         </div>
-        <div class="text-base-content/50 text-xs">{{ $t('memoryUsage') }} {{ memoryStr }}</div>
+        <div class="text-base-content/50 flex items-center justify-between gap-2 text-xs">
+          <span>{{ $t('memoryUsage') }} {{ memoryStr }}</span>
+          <span v-if="hasSingboxChannel">{{ $t('goroutines') }} {{ goroutines }}</span>
+        </div>
       </div>
     </div>
   </div>
@@ -86,6 +89,7 @@
 <script setup lang="ts">
 import SkeletonCard from '@/components/common/SkeletonCard.vue'
 import MiniSparkline from '@/components/overview/MiniSparkline.vue'
+import { hasSingboxChannel } from '@/composables/backendCapability'
 import { getToolTipForParams } from '@/helper'
 import { prettyBytesHelper } from '@/helper/utils'
 import { activeConnections, downloadTotal, uploadTotal } from '@/store/connections'
@@ -93,6 +97,7 @@ import {
   connectionsHistory,
   downloadSpeed,
   downloadSpeedHistory,
+  goroutines,
   memory,
   timeSaved,
   uploadSpeed,

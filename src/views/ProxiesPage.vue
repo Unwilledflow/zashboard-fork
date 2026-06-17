@@ -38,18 +38,18 @@
               />
             </div>
           </div>
-        </template>
-        <div
-          class="grid grid-cols-1 gap-3 p-3 md:pr-1"
-          v-else
-        >
-          <component
-            v-for="name in renderPageItems"
-            :is="renderComponent"
-            :key="name"
-            :name="name"
-          />
         </div>
+      </template>
+      <div
+        class="grid grid-cols-1 gap-3 p-3 md:pr-2"
+        v-else
+      >
+        <component
+          v-for="name in renderPageItems"
+          :is="renderComponent"
+          :key="name"
+          :name="name"
+        />
       </div>
     </div>
   </div>

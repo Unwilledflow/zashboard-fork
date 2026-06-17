@@ -53,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import { ctrlsBottom } from '@/composables/paddingViews'
 import { disableSwipe } from '@/composables/swipe'
 import { proxyGroupList } from '@/store/proxies'
 import {
@@ -64,10 +65,34 @@ import {
   VIRTUAL_UNCAT,
 } from '@/store/proxyFolders'
 import { Cog6ToothIcon } from '@heroicons/vue/24/outline'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FolderItem from './FolderItem.vue'
 import { displayFolderName } from './folderName'
+import { isMiddleScreen } from '@/helper/utils.ts'
 
 const foldersSorted = computed(() => [...folders.value].sort((a, b) => a.order - b.order))
 const totalCount = computed(() => proxyGroupList.value.length)
+
+const topBarRef = ref<HTMLElement | null>(null)
+const isStuck = ref(false)
+let observer: IntersectionObserver | null = null
+
+const createObserver = () => {
+  observer?.disconnect()
+  if (!topBarRef.value) return
+  observer = new IntersectionObserver(([entry]) => (isStuck.value = entry.intersectionRatio < 1), {
+    threshold: [1],
+    // Offset the detection boundary by the height of the (fixed/sticky) ctrls bar
+    // so the top bar registers as "stuck" once it pins right below the ctrls.
+    rootMargin: `-${Math.max(ctrlsBottom.value, 0)}px 0px 0px 0px`,
+  })
+  observer.observe(topBarRef.value)
+}
+
+onMounted(createObserver)
+
+// Recreate the observer when the ctrls bar height changes (resize / orientation).
+watch(ctrlsBottom, createObserver)
+
+onBeforeUnmount(() => observer?.disconnect())
 </script>

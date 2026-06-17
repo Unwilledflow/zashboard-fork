@@ -31,8 +31,11 @@
           </div>
           <Component
             v-else
-            :is="Component"
-          />
+            name="page"
+            mode="out-in"
+          >
+            <Component :is="Component" />
+          </Transition>
         </div>
 
         <nav

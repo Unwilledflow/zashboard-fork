@@ -28,6 +28,7 @@ const connectOverviewStreams = () => {
 
   const { data: memoryWsData, close: memoryWsClose } = fetchMemoryAPI<{
     inuse: number
+    goroutines?: number
   }>()
   const unwatchMemory = watch(
     () => memoryWsData.value,
@@ -40,6 +41,7 @@ const connectOverviewStreams = () => {
       }
 
       memory.value = data.inuse
+      goroutines.value = data.goroutines ?? 0
       memoryHistory.value.push({
         value: data.inuse,
         name: timestamp,

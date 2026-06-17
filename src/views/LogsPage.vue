@@ -32,7 +32,10 @@ import { toSearchRegex } from '@/helper/search'
 import { DocumentTextIcon } from '@heroicons/vue/24/outline'
 import { logFilter, logFilterEnabled, logFilterRegex, logTypeFilter, logs } from '@/store/logs'
 import type { LogWithSeq } from '@/types'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const logSearchFields = new WeakMap<LogWithSeq, string[]>()
 
@@ -77,4 +80,19 @@ const renderLogs = computed(() => {
     return true
   })
 })
+
+const connectionLogID = ref('')
+const connectionLogsDialogVisible = ref(false)
+const connectionLogs = computed(() => {
+  if (!connectionLogID.value) return []
+
+  return logs.value
+    .filter((log) => getLogConnectionID(log.payload) === connectionLogID.value)
+    .reverse()
+})
+
+const handlerConnectionClick = (connectionID: string) => {
+  connectionLogID.value = connectionID
+  connectionLogsDialogVisible.value = true
+}
 </script>

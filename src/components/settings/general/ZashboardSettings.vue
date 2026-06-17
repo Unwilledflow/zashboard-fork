@@ -60,9 +60,6 @@ import DashboardSettings from '../../common/DashboardSettings.vue'
 import GeneralSettings from './GeneralSettings.vue'
 import StyleSettings from './StyleSettings.vue'
 
-const k = GENERAL_ITEM_KEYS
-const isVisibleActions = useIsSettingVisible(k.actions)
-
 const commitId = __COMMIT_ID__
 
 const { isUIUpdateAvailable } = useSettings()

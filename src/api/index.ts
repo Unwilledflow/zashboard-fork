@@ -1,3 +1,4 @@
+import { hasSingboxChannel } from '@/composables/backendCapability'
 import { MIHOMO, MIHOMO_CHANNEL, ROUTE_NAME } from '@/constant'
 import { showNotification } from '@/helper/notification'
 import { getUrlFromBackend } from '@/helper/utils'
@@ -340,7 +341,7 @@ const createWebSocket = <T>(url: string, searchParams?: Record<string, string>) 
 
   const resurl = new URL(`${getUrlFromBackend(backend).replace('http', 'ws')}/${url}`)
 
-  resurl.searchParams.append('token', backend?.password || '')
+  resurl.searchParams.append('token', backend.password || '')
 
   if (searchParams) {
     Object.entries(searchParams).forEach(([key, value]) => {
@@ -370,6 +371,32 @@ const createWebSocket = <T>(url: string, searchParams?: Record<string, string>) 
   }
 }
 
+// When the active backend exposes a sing-box native channel, prefer its gRPC
+// streaming RPCs over the Clash WebSockets for statistics (memory / traffic).
+// The native client is dynamically imported so that, with __SINGBOX_NATIVE__
+// disabled at build time, the whole ConnectRPC/protobuf chain is dropped.
+const createSingboxStat = <T>(kind: 'memory' | 'traffic') => {
+  const data = ref<T>()
+  let closer: (() => void) | null = null
+  let cancelled = false
+
+  import('./singbox/subscriptions').then((m) => {
+    if (cancelled) return
+    const sub = kind === 'memory' ? m.subscribeSingboxMemory() : m.subscribeSingboxTraffic()
+    if (!sub) return
+    watch(sub.data, (value) => (data.value = value as T), { immediate: true })
+    closer = sub.close
+  })
+
+  return {
+    data,
+    close: () => {
+      cancelled = true
+      closer?.()
+    },
+  }
+}
+
 export const fetchConnectionsAPI = <T>() => {
   return createWebSocket<T>('connections')
 }
@@ -379,17 +406,22 @@ export const fetchLogsAPI = <T>(params: Record<string, string> = {}) => {
 }
 
 export const fetchMemoryAPI = <T>() => {
+  if (__SINGBOX_NATIVE__ && hasSingboxChannel.value) {
+    return createSingboxStat<T>('memory')
+  }
   return createWebSocket<T>('memory')
 }
 
 export const fetchTrafficAPI = <T>() => {
+  if (__SINGBOX_NATIVE__ && hasSingboxChannel.value) {
+    return createSingboxStat<T>('traffic')
+  }
   return createWebSocket<T>('traffic')
 }
 
-export const isBackendAvailable = async (backend: Backend, timeout: number = 10000) => {
+const probeClashChannel = async (backend: Backend, timeout: number) => {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
-
   try {
     const res = await fetch(`${getUrlFromBackend(backend)}/version`, {
       method: 'GET',
@@ -398,7 +430,6 @@ export const isBackendAvailable = async (backend: Backend, timeout: number = 100
       },
       signal: controller.signal,
     })
-
     return res.ok
   } catch {
     return false
@@ -406,6 +437,14 @@ export const isBackendAvailable = async (backend: Backend, timeout: number = 100
     clearTimeout(timeoutId)
   }
 }
+
+export const isSingboxChannelAvailable = (backend: Backend, timeout: number = 10000) => {
+  if (!__SINGBOX_NATIVE__ || !getSingboxUrlFromBackend(backend)) return Promise.resolve(false)
+  return import('./singbox/client').then((m) => m.probeSingboxChannel(backend, timeout))
+}
+
+export const isBackendAvailable = (backend: Backend, timeout: number = 10000) =>
+  probeClashChannel(backend, timeout)
 
 const CACHE_DURATION = 1000 * 60 * 60
 
