@@ -356,6 +356,15 @@ if (-not $PushMain) {
 
         $remoteRef = "origin/$Branch"
         if (Test-GitRef $remoteRef) {
+            git merge-base --is-ancestor $remoteRef HEAD
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "Local HEAD already contains $remoteRef; rebase skipped."
+                return
+            }
+            if ($LASTEXITCODE -ne 1) {
+                throw "git merge-base --is-ancestor $remoteRef HEAD failed with exit code $LASTEXITCODE"
+            }
+
             Invoke-Git rebase $remoteRef
         }
     }
