@@ -16,7 +16,7 @@
         <a
           class="flex cursor-pointer items-center gap-2 text-lg font-semibold"
           :href="
-            isSingBox
+            isSingBoxCore
               ? 'https://github.com/sagernet/sing-box'
               : MIHOMO_CHANNEL[mihomo?.[0] ?? MIHOMO.Meta].url
           "
@@ -32,107 +32,95 @@
       class="settings-grid"
       v-if="isVisibleActions || isVisibleBackendSwitch || isVisibleDnsQuery"
     >
-      <div
-        v-if="isVisibleBackendSwitch"
-        class="setting-item p-4"
+      <SettingItem
+        :setting-key="k.backend"
+        class="p-4"
       >
         <BackendSwitch />
-      </div>
+      </SettingItem>
 
       <div
-        v-if="isVisibleActions"
-        class="grid grid-cols-1 gap-2 px-4 py-3 md:grid-cols-2"
+        v-if="isVisibleActions && !isSingboxBackend"
+        class="relative"
+        :class="settingsEditMode && isSettingHidden(k.actions) ? 'opacity-40' : ''"
       >
-        <template v-if="!isSingBox || displayAllFeatures">
+        <SettingVisibilityToggle
+          :setting-key="k.actions"
+          class="absolute top-2 left-2 z-10"
+        />
+        <div class="grid grid-cols-1 gap-2 px-4 py-3 md:grid-cols-2">
+          <template v-if="!isSingBoxCore || displayAllFeatures">
+            <button
+              v-if="!activeBackend?.disableUpgradeCore"
+              class="btn btn-neutral btn-sm"
+              @click="showUpgradeCoreModal = true"
+            >
+              {{ $t('upgradeCore') }}
+            </button>
+            <button
+              class="btn btn-sm"
+              @click="handlerClickRestartCore"
+            >
+              <span
+                v-if="isCoreRestarting"
+                class="loading loading-spinner loading-md"
+              ></span>
+              {{ $t('restartCore') }}
+            </button>
+            <button
+              class="btn btn-sm"
+              @click="handlerClickReloadConfigs"
+            >
+              <span
+                v-if="isConfigReloading"
+                class="loading loading-spinner loading-md"
+              ></span>
+              {{ $t('reloadConfigs') }}
+            </button>
+            <button
+              v-if="!isSingBoxCore"
+              class="btn btn-sm"
+              @click="showUpdateConfigModal = true"
+            >
+              {{ $t('updateConfigs') }}
+            </button>
+            <button
+              class="btn btn-sm"
+              @click="handlerClickUpdateGeo"
+            >
+              <span
+                v-if="isGeoUpdating"
+                class="loading loading-spinner loading-md"
+              ></span>
+              {{ $t('updateGeoDatabase') }}
+            </button>
+          </template>
           <button
-            v-if="!activeBackend?.disableUpgradeCore"
-            type="button"
-            class="btn btn-neutral btn-sm"
-            @click="showUpgradeCoreModal = true"
-          >
-            {{ $t('upgradeCore') }}
-          </button>
-          <button
-            type="button"
             class="btn btn-sm"
-            :disabled="isCoreRestarting"
-            :aria-busy="isCoreRestarting"
-            @click="handlerClickRestartCore"
+            @click="handleFlushDNSCache"
           >
-            <span
-              v-if="isCoreRestarting"
-              class="loading loading-spinner loading-md"
-            ></span>
-            {{ $t('restartCore') }}
+            {{ $t('flushDNSCache') }}
           </button>
           <button
-            type="button"
             class="btn btn-sm"
-            :disabled="isConfigReloading"
-            :aria-busy="isConfigReloading"
-            @click="handlerClickReloadConfigs"
+            @click="handleFlushFakeIP"
           >
-            <span
-              v-if="isConfigReloading"
-              class="loading loading-spinner loading-md"
-            ></span>
-            {{ $t('reloadConfigs') }}
+            {{ $t('flushFakeIP') }}
           </button>
           <button
-            v-if="!isSingBox"
-            type="button"
+            v-if="hasSmartGroup"
             class="btn btn-sm"
-            @click="showUpdateConfigModal = true"
+            @click="handleFlushSmartWeights"
           >
-            {{ $t('updateConfigs') }}
+            {{ $t('flushSmartWeights') }}
           </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :disabled="isGeoUpdating"
-            :aria-busy="isGeoUpdating"
-            @click="handlerClickUpdateGeo"
-          >
-            <span
-              v-if="isGeoUpdating"
-              class="loading loading-spinner loading-md"
-            ></span>
-            {{ $t('updateGeoDatabase') }}
-          </button>
-        </template>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="isFlushingDNSCache"
-          :aria-busy="isFlushingDNSCache"
-          @click="handleFlushDNSCache"
-        >
-          {{ $t('flushDNSCache') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="isFlushingFakeIP"
-          :aria-busy="isFlushingFakeIP"
-          @click="handleFlushFakeIP"
-        >
-          {{ $t('flushFakeIP') }}
-        </button>
-        <button
-          v-if="hasSmartGroup"
-          type="button"
-          class="btn btn-sm"
-          :disabled="isFlushingSmartWeights"
-          :aria-busy="isFlushingSmartWeights"
-          @click="handleFlushSmartWeights"
-        >
-          {{ $t('flushSmartWeights') }}
-        </button>
+        </div>
       </div>
 
-      <div
-        v-if="isVisibleDnsQuery"
-        class="setting-item flex-col items-start py-3"
+      <SettingItem
+        :setting-key="k.DNSQuery"
+        :when="!isSingboxBackend"
+        class="py-3"
       >
         <div class="flex w-full flex-col">
           <div class="settings-section-label">
@@ -140,71 +128,73 @@
           </div>
           <DnsQuery />
         </div>
-      </div>
+      </SettingItem>
     </div>
 
     <div
-      v-if="!isSingBox && configs && hasVisibleSettings"
+      v-if="!isSingBoxCore && configs && hasVisibleSettings"
       class="grid"
     >
       <div class="settings-section-label">
         {{ $t('settings') }}
       </div>
       <div class="settings-grid">
-        <BackendPortsGrid v-if="isVisiblePorts" />
+        <div
+          v-if="isVisiblePorts"
+          class="relative"
+          :class="settingsEditMode && isSettingHidden(k.ports) ? 'opacity-40' : ''"
+        >
+          <SettingVisibilityToggle
+            :setting-key="k.ports"
+            class="absolute top-1 right-1 z-10"
+          />
+          <BackendPortsGrid />
+        </div>
         <div
           v-if="configs?.tun && canShowTunMode"
           class="setting-item"
         >
+          <SettingVisibilityToggle :setting-key="k.tunMode" />
           <div class="setting-item-label">
             {{ $t('tunMode') }}
           </div>
           <input
             class="toggle"
             type="checkbox"
-            :aria-label="$t('tunMode')"
-            :disabled="isTunModeUpdating"
-            :aria-busy="isTunModeUpdating"
             v-model="configs.tun.enable"
             @change="hanlderTunModeChange"
           />
         </div>
         <div
-          v-if="isVisibleAllowLan"
+          v-if="configs && isVisibleAllowLan"
           class="setting-item"
         >
+          <SettingVisibilityToggle :setting-key="k.allowLan" />
           <div class="setting-item-label">
             {{ $t('allowLan') }}
           </div>
           <input
             class="toggle"
             type="checkbox"
-            :aria-label="$t('allowLan')"
-            :disabled="isAllowLanUpdating"
-            :aria-busy="isAllowLanUpdating"
             v-model="configs['allow-lan']"
             @change="handlerAllowLanChange"
           />
         </div>
         <template v-if="!activeBackend?.disableUpgradeCore">
-          <div
-            v-if="isVisibleCheckUpgrade"
-            class="setting-item"
-          >
+          <SettingItem :setting-key="k.checkCoreUpgrade">
             <div class="setting-item-label">
               {{ $t('checkCoreUpgrade') }}
             </div>
             <input
               class="toggle"
               type="checkbox"
-              :aria-label="$t('checkCoreUpgrade')"
               v-model="checkUpgradeCore"
               @change="handlerCheckUpgradeCoreChange"
             />
-          </div>
-          <div
-            v-if="checkUpgradeCore && isVisibleAutoUpgrade"
-            class="setting-item"
+          </SettingItem>
+          <SettingItem
+            :setting-key="k.autoUpgradeCore"
+            :when="checkUpgradeCore"
           >
             <div class="setting-item-label">
               {{ $t('autoUpgradeCore') }}
@@ -212,10 +202,9 @@
             <input
               class="toggle"
               type="checkbox"
-              :aria-label="$t('autoUpgradeCore')"
               v-model="autoUpgradeCore"
             />
-          </div>
+          </SettingItem>
         </template>
       </div>
     </div>
@@ -229,29 +218,28 @@
 import {
   flushDNSCacheAPI,
   flushFakeIPAPI,
-  flushSmartGroupWeightsAPI,
-  isCoreUpdateAvailable,
-  isRequestCanceled,
-  isSingBox,
-  mihomo,
   reloadConfigsAPI,
-  restartCoreAPI,
   updateGeoDataAPI,
-} from '@/api'
+} from '@/assembly/config'
+import { isCoreUpdateAvailable, isSingBoxCore, mihomo, restartCoreAPI } from '@/assembly/version'
 import BackendVersion from '@/components/common/BackendVersion.vue'
 import BackendPortsGrid from '@/components/settings/backend/BackendPortsGrid.vue'
 import BackendSwitch from '@/components/settings/backend/BackendSwitch.vue'
 import DnsQuery from '@/components/settings/backend/DnsQuery.vue'
-import { useIsSettingVisible } from '@/composables/settings'
+import { isSingboxBackend } from '@/assembly/backend'
+import SettingItem from '@/components/settings/SettingItem.vue'
+import SettingVisibilityToggle from '@/components/settings/SettingVisibilityToggle.vue'
+import { isSettingHidden, settingsEditMode, useIsSettingVisible } from '@/composables/settings'
 import { BACKEND_ITEM_KEYS } from '@/config/settingsItems'
 import { MIHOMO, MIHOMO_CHANNEL } from '@/constant'
 import { showNotification } from '@/helper/notification'
-import { configs, fetchConfigs, updateConfigs } from '@/store/config'
-import { fetchProxies, hasSmartGroup } from '@/store/proxies'
-import { fetchRules } from '@/store/rules'
+import { fetchProxies, flushSmartGroupWeightsAPI } from '@/assembly/proxies'
+import { configs, fetchConfigs, updateConfigs } from '@/assembly/config'
+import { hasSmartGroup } from '@/assembly/proxies'
+import { fetchRules } from '@/assembly/rules'
 import { autoUpgradeCore, checkUpgradeCore, displayAllFeatures } from '@/store/settings'
-import { activeBackend, activeUuid } from '@/store/setup'
-import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
+import { activeBackend } from '@/store/setup'
+import { computed, ref } from 'vue'
 import UpdateConfigModal from './UpdateConfigModal.vue'
 import UpgradeCoreModal from './UpgradeCoreModal.vue'
 
@@ -279,7 +267,7 @@ const hasVisibleItems = computed(() => {
 
 const hasVisibleSettings = computed(() => {
   return (
-    !isSingBox.value &&
+    !isSingBoxCore.value &&
     !!configs.value &&
     (isVisiblePorts.value ||
       (configs.value.tun && canShowTunMode.value) ||
@@ -298,122 +286,57 @@ const reloadAll = () => {
 const showUpgradeCoreModal = ref(false)
 const showUpdateConfigModal = ref(false)
 
-type BackendActionKey =
-  | 'restartCore'
-  | 'reloadConfigs'
-  | 'updateGeo'
-  | 'flushDNSCache'
-  | 'flushFakeIP'
-  | 'flushSmartWeights'
-  | 'tunMode'
-  | 'allowLan'
-
-const actionControllers = new Map<BackendActionKey, AbortController>()
-const actionSequences = new Map<BackendActionKey, number>()
-let isUnmounted = false
-let restartCoreReloadTimer: ReturnType<typeof setTimeout> | undefined
-
-const startAction = (key: BackendActionKey) => {
-  const sequence = (actionSequences.get(key) ?? 0) + 1
-  const controller = new AbortController()
-
-  actionControllers.get(key)?.abort()
-  actionControllers.set(key, controller)
-  actionSequences.set(key, sequence)
-
-  return { controller, sequence }
-}
-
-const isCurrentAction = (key: BackendActionKey, sequence: number, controller: AbortController) => {
-  return (
-    !isUnmounted &&
-    actionControllers.get(key) === controller &&
-    actionSequences.get(key) === sequence &&
-    !controller.signal.aborted
-  )
-}
-
-const finishAction = (
-  key: BackendActionKey,
-  sequence: number,
-  controller: AbortController,
-  loading: Ref<boolean>,
-) => {
-  const shouldReset = isCurrentAction(key, sequence, controller)
-
-  if (actionControllers.get(key) === controller) {
-    actionControllers.delete(key)
-  }
-
-  if (shouldReset) {
-    loading.value = false
-  }
-}
-
-const runBackendAction = async (
-  key: BackendActionKey,
-  loading: Ref<boolean>,
-  request: (signal: AbortSignal) => Promise<unknown>,
-  onSuccess?: () => void,
-) => {
-  if (loading.value) return
-
-  const { controller, sequence } = startAction(key)
-
-  loading.value = true
-  try {
-    await request(controller.signal)
-
-    if (!isCurrentAction(key, sequence, controller)) return
-
-    onSuccess?.()
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    // error handled by axios interceptor
-  } finally {
-    finishAction(key, sequence, controller, loading)
-  }
-}
-
 const isCoreRestarting = ref(false)
 const handlerClickRestartCore = async () => {
-  await runBackendAction('restartCore', isCoreRestarting, restartCoreAPI, () => {
-    if (restartCoreReloadTimer) {
-      clearTimeout(restartCoreReloadTimer)
-    }
-
-    restartCoreReloadTimer = setTimeout(() => {
-      if (isUnmounted) return
+  if (isCoreRestarting.value) return
+  isCoreRestarting.value = true
+  try {
+    await restartCoreAPI()
+    setTimeout(() => {
       reloadAll()
     }, 500)
-
+    isCoreRestarting.value = false
     showNotification({
       content: 'restartCoreSuccess',
       type: 'alert-success',
     })
-  })
+  } catch {
+    isCoreRestarting.value = false
+  }
 }
 
 const isConfigReloading = ref(false)
 const handlerClickReloadConfigs = async () => {
-  await runBackendAction('reloadConfigs', isConfigReloading, reloadConfigsAPI, () => {
+  if (isConfigReloading.value) return
+  isConfigReloading.value = true
+  try {
+    await reloadConfigsAPI()
     reloadAll()
+    isConfigReloading.value = false
     showNotification({
       content: 'reloadConfigsSuccess',
       type: 'alert-success',
     })
-  })
+  } catch {
+    isConfigReloading.value = false
+  }
 }
 
 const isGeoUpdating = ref(false)
 const handlerClickUpdateGeo = async () => {
-  await runBackendAction('updateGeo', isGeoUpdating, updateGeoDataAPI, () => {
+  if (isGeoUpdating.value) return
+  isGeoUpdating.value = true
+  try {
+    await updateGeoDataAPI()
     reloadAll()
+    isGeoUpdating.value = false
     showNotification({
       content: 'updateGeoSuccess',
       type: 'alert-success',
     })
-  })
+  } catch {
+    isGeoUpdating.value = false
+  }
 }
 
 const handlerCheckUpgradeCoreChange = () => {
@@ -423,101 +346,34 @@ const handlerCheckUpgradeCoreChange = () => {
   }
 }
 
-const isTunModeUpdating = ref(false)
 const hanlderTunModeChange = async () => {
-  if (isTunModeUpdating.value) return
-
-  const backendUuid = activeUuid.value
-  const nextValue = !!configs.value?.tun.enable
-  const previousValue = !nextValue
-
-  const { controller, sequence } = startAction('tunMode')
-
-  isTunModeUpdating.value = true
-  try {
-    await updateConfigs({ tun: { enable: nextValue } }, controller.signal)
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    if (
-      isCurrentAction('tunMode', sequence, controller) &&
-      activeUuid.value === backendUuid &&
-      configs.value?.tun
-    ) {
-      configs.value.tun.enable = previousValue
-    }
-  } finally {
-    finishAction('tunMode', sequence, controller, isTunModeUpdating)
-  }
+  await updateConfigs({ tun: { enable: configs.value?.tun.enable } })
 }
-const isAllowLanUpdating = ref(false)
 const handlerAllowLanChange = async () => {
-  if (isAllowLanUpdating.value) return
-
-  const backendUuid = activeUuid.value
-  const nextValue = !!configs.value?.['allow-lan']
-  const previousValue = !nextValue
-
-  const { controller, sequence } = startAction('allowLan')
-
-  isAllowLanUpdating.value = true
-  try {
-    await updateConfigs({ ['allow-lan']: nextValue }, controller.signal)
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    if (isCurrentAction('allowLan', sequence, controller) && activeUuid.value === backendUuid) {
-      configs.value['allow-lan'] = previousValue
-    }
-  } finally {
-    finishAction('allowLan', sequence, controller, isAllowLanUpdating)
-  }
+  await updateConfigs({ ['allow-lan']: configs.value?.['allow-lan'] })
 }
 
-const isFlushingDNSCache = ref(false)
 const handleFlushDNSCache = async () => {
-  await runBackendAction('flushDNSCache', isFlushingDNSCache, flushDNSCacheAPI, () => {
-    showNotification({
-      content: 'flushDNSCacheSuccess',
-      type: 'alert-success',
-    })
+  await flushDNSCacheAPI()
+  showNotification({
+    content: 'flushDNSCacheSuccess',
+    type: 'alert-success',
   })
 }
 
-const isFlushingFakeIP = ref(false)
 const handleFlushFakeIP = async () => {
-  await runBackendAction('flushFakeIP', isFlushingFakeIP, flushFakeIPAPI, () => {
-    showNotification({
-      content: 'flushFakeIPSuccess',
-      type: 'alert-success',
-    })
+  await flushFakeIPAPI()
+  showNotification({
+    content: 'flushFakeIPSuccess',
+    type: 'alert-success',
   })
 }
 
-const isFlushingSmartWeights = ref(false)
 const handleFlushSmartWeights = async () => {
-  await runBackendAction(
-    'flushSmartWeights',
-    isFlushingSmartWeights,
-    flushSmartGroupWeightsAPI,
-    () => {
-      showNotification({
-        content: 'flushSmartWeightsSuccess',
-        type: 'alert-success',
-      })
-    },
-  )
-}
-
-onBeforeUnmount(() => {
-  isUnmounted = true
-  actionSequences.forEach((sequence, key) => {
-    actionSequences.set(key, sequence + 1)
+  await flushSmartGroupWeightsAPI()
+  showNotification({
+    content: 'flushSmartWeightsSuccess',
+    type: 'alert-success',
   })
-  actionControllers.forEach((controller) => controller.abort())
-  actionControllers.clear()
-
-  if (restartCoreReloadTimer) {
-    clearTimeout(restartCoreReloadTimer)
-    restartCoreReloadTimer = undefined
-  }
-})
+}
 </script>

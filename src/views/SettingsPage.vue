@@ -1,19 +1,18 @@
 <template>
   <div
-    class="smooth-scroll-container relative h-full overflow-y-auto"
+    class="relative h-full overflow-y-auto"
+    @scroll.passive="handleScroll"
     ref="scrollContainerRef"
+    :style="padding"
   >
-    <SettingsMenu
+    <SettingsCtrl
       :menu-items="menuItems"
       :active-menu-key="activeMenuKey"
-      :show-active-indicator="!isTwoColumns"
-      :two-columns-available="twoColumnsAvailable"
       @menu-click="handleMenuClick"
     />
 
     <button
       v-if="isPWA"
-      type="button"
       class="btn btn-ghost btn-sm absolute top-14 right-2 z-10"
       @click="refreshPages"
     >
@@ -21,12 +20,39 @@
       {{ $t('refresh') }}
     </button>
 
+    <!-- Edit mode toolbar -->
+    <div
+      v-if="settingsEditMode"
+      class="bg-base-100 mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 p-3 md:px-8"
+    >
+      <button
+        class="btn btn-sm"
+        @click="applyShowAllPreset"
+      >
+        {{ $t('showAllPreset') }}
+      </button>
+      <button
+        class="btn btn-sm"
+        @click="applyMinimalPreset"
+      >
+        {{ $t('minimalPreset') }}
+      </button>
+      <label
+        v-if="twoColumnsAvailable"
+        class="ml-auto flex items-center gap-2 text-sm"
+      >
+        {{ $t('settingsPageTwoColumns') }}
+        <input
+          v-model="settingsPageTwoColumns"
+          type="checkbox"
+          class="toggle"
+        />
+      </label>
+    </div>
+
     <!-- Content Area -->
     <template v-if="isTwoColumns">
-      <div
-        class="mx-auto grid w-full max-w-7xl grid-cols-2 gap-12 p-3"
-        :style="padding"
-      >
+      <div class="mx-auto grid w-full max-w-7xl grid-cols-2 gap-12 p-3">
         <div
           v-for="col in [0, 1]"
           :key="col"
@@ -37,15 +63,15 @@
             :key="item.key"
             :id="`item-${item.key}`"
             :data-key="item.key"
-            class="mb-4 rounded-2xl p-2 md:mb-6"
+            class="settings-category mb-4 rounded-lg p-2 md:mb-6"
+            :class="
+              settingsEditMode && isSettingHidden(item.key) ? 'settings-category--hidden' : ''
+            "
           >
-            <div
-              class="text-base-content/55 mt-1 mb-2 px-3 text-[13px] font-semibold tracking-[0.05em] uppercase"
-              v-if="![SETTINGS_MENU_KEY.general, SETTINGS_MENU_KEY.backend].includes(item.key)"
-            >
-              {{ $t(item.label) }}
+            <SettingsCategoryHeader :item="item" />
+            <div class="settings-category-body">
+              <component :is="item.component" />
             </div>
-            <component :is="item.component" />
           </div>
         </div>
       </div>
@@ -53,36 +79,40 @@
     <div
       v-else
       class="mx-auto w-full max-w-3xl space-y-1 p-3 md:space-y-2 md:px-8 md:py-6"
-      :style="padding"
     >
       <div
         v-for="item in menuItems"
         :key="item.key"
         :id="`item-${item.key}`"
         :data-key="item.key"
-        class="mb-4 md:mb-6"
+        class="settings-category mb-4 md:mb-6"
+        :class="settingsEditMode && isSettingHidden(item.key) ? 'settings-category--hidden' : ''"
       >
-        <div
-          class="text-base-content/55 mt-1 mb-2 px-3 text-[13px] font-semibold tracking-[0.05em] uppercase"
-          v-if="![SETTINGS_MENU_KEY.general, SETTINGS_MENU_KEY.backend].includes(item.key)"
-        >
-          {{ $t(item.label) }}
+        <SettingsCategoryHeader :item="item" />
+        <div class="settings-category-body">
+          <component :is="item.component" />
         </div>
-        <component :is="item.component" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import SettingsMenu from '@/components/controls/SettingsCtrl.vue'
+import SettingsCtrl from '@/components/controls/SettingsCtrl.vue'
 import BackendSettings from '@/components/settings/backend/BackendSettings.vue'
 import ConnectionsSettings from '@/components/settings/connections/ConnectionsSettings.vue'
 import ZashboardSettings from '@/components/settings/general/ZashboardSettings.vue'
 import OverviewSettings from '@/components/settings/overview/OverviewSettings.vue'
 import ProxiesSettings from '@/components/settings/proxies/ProxiesSettings.vue'
+import SettingsCategoryHeader from '@/components/settings/SettingsCategoryHeader.vue'
 import { usePaddingForViews } from '@/composables/paddingViews'
-import { isSettingVisible } from '@/composables/settings'
+import {
+  applyMinimalPreset,
+  applyShowAllPreset,
+  isSettingHidden,
+  isSettingVisible,
+  settingsEditMode,
+} from '@/composables/settings'
 import { SETTINGS_MENU_KEY } from '@/constant'
 import { isPWA } from '@/helper/utils'
 import { settingsMenuOrder, settingsPageTwoColumns } from '@/store/settings'
@@ -95,8 +125,9 @@ import {
   ServerIcon,
 } from '@heroicons/vue/24/outline'
 import { useElementSize } from '@vueuse/core'
+import { throttle } from 'lodash'
 import type { Component } from 'vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 type MenuItem = {
@@ -106,7 +137,10 @@ type MenuItem = {
   component: Component
 }
 
-const { padding } = usePaddingForViews()
+const { padding } = usePaddingForViews({
+  offsetTop: 0,
+  offsetBottom: 8,
+})
 
 const route = useRoute()
 
@@ -171,13 +205,9 @@ const menuItems = computed<MenuItem[]>(() => {
 const activeMenuKey = ref<SETTINGS_MENU_KEY>(menuItems.value[0]?.key || SETTINGS_MENU_KEY.general)
 
 const columnAssignment = ref<number[]>(menuItems.value.map((_, i) => i % 2))
-let rebalanceColumnsId = 0
 
 const rebalanceColumns = async () => {
-  const rebalanceId = ++rebalanceColumnsId
   await new Promise((resolve) => setTimeout(resolve, 0)) // 等待 DOM 更新
-  if (rebalanceId !== rebalanceColumnsId) return
-
   const colHeights = [0, 0]
   columnAssignment.value = menuItems.value.map((item) => {
     const el = document.getElementById(`item-${item.key}`)
@@ -191,13 +221,9 @@ const rebalanceColumns = async () => {
 watch(menuItems, () => {
   columnAssignment.value = menuItems.value.map((_, i) => i % 2)
   rebalanceColumns()
-  setupActiveMenuObserver()
 })
 
-watch(isTwoColumns, () => {
-  rebalanceColumns()
-  setupActiveMenuObserver()
-})
+watch(isTwoColumns, rebalanceColumns)
 
 // 当 menuItems 变化时，如果当前激活的项被隐藏，则切换到第一个可见项
 watch(
@@ -216,12 +242,7 @@ const getItemRef = (key: SETTINGS_MENU_KEY) => {
 }
 
 const isTriggerByClick = ref(false)
-const timeoutId = ref<ReturnType<typeof setTimeout>>()
-let flashTimer: ReturnType<typeof setTimeout> | undefined
-let initialScrollFrame: number | undefined
-let activeMenuObserver: IntersectionObserver | undefined
-let activeMenuObserverSetupId = 0
-const visibleMenuItems = new Map<SETTINGS_MENU_KEY, { ratio: number; top: number }>()
+const timeoutId = ref<number>()
 
 const flashElement = (el: HTMLElement) => {
   el.classList.remove('highlight-flash')
@@ -252,108 +273,86 @@ const handleMenuClick = (key: SETTINGS_MENU_KEY) => {
       })
 
       if (isTwoColumns.value) {
-        if (flashTimer !== undefined) clearTimeout(flashTimer)
-        flashTimer = setTimeout(() => {
-          flashTimer = undefined
-          flashElement(element)
-        }, 300)
+        setTimeout(() => flashElement(element), 300)
       }
     }
   }
 }
 
-const updateActiveMenuFromIntersections = () => {
-  if (isTriggerByClick.value || isTwoColumns.value) return
+const scrollTop = ref(0)
+const updateActiveMenuByScroll = () => {
+  if (!scrollContainerRef.value || isTriggerByClick.value || isTwoColumns.value) return
+
+  const containerRect = scrollContainerRef.value.getBoundingClientRect()
+  const newScrollTop = scrollContainerRef.value.scrollTop
+  const scrollingDown = newScrollTop > scrollTop.value
+  const containerTop = containerRect.top
+  const containerBottom = containerRect.bottom
+  const containerHeight = containerRect.height
 
   let bestKey: SETTINGS_MENU_KEY | null = null
   let bestScore = -Infinity
 
-  for (const [key, item] of visibleMenuItems) {
-    const score = item.ratio * 1000 - Math.abs(item.top - 54)
+  menuItems.value.forEach((item) => {
+    const element = getItemRef(item.key)
+    if (!element) return
+
+    const elementRect = element.getBoundingClientRect()
+    const visibleTop = Math.max(elementRect.top, containerTop)
+    const visibleBottom = Math.min(elementRect.bottom, containerBottom)
+    const visibleHeight = Math.max(0, visibleBottom - visibleTop)
+
+    if (visibleHeight <= 0) return
+
+    // 元素自身的可见比例（对小元素更友好）
+    const selfRatio = visibleHeight / elementRect.height
+    // 元素占容器可见区域的比例
+    const containerRatio = visibleHeight / containerHeight
+    // 综合得分：优先考虑自身可见比例高的元素，其次考虑占容器比例
+    // 当小元素完全可见时 selfRatio=1，得分会很高
+    let score = selfRatio + containerRatio * 0.4
+
+    // 滚动方向偏好：偏向即将进入视口的元素
+    const elementCenter = (visibleTop + visibleBottom) / 2
+    const referencePoint = containerTop + containerHeight * (scrollingDown ? 0.6 : 0.4)
+    const normalizedDistance = Math.abs(elementCenter - referencePoint) / containerHeight
+    score -= normalizedDistance * 0.2
 
     if (score > bestScore) {
       bestScore = score
-      bestKey = key
+      bestKey = item.key
     }
-  }
+  })
 
   if (bestKey && bestKey !== activeMenuKey.value) {
     activeMenuKey.value = bestKey
   }
+
+  scrollTop.value = newScrollTop
 }
 
-const disconnectActiveMenuObserver = () => {
-  activeMenuObserver?.disconnect()
-  activeMenuObserver = undefined
-  visibleMenuItems.clear()
-}
-
-const setupActiveMenuObserver = async () => {
-  const setupId = ++activeMenuObserverSetupId
-  disconnectActiveMenuObserver()
-  await nextTick()
-
-  if (setupId !== activeMenuObserverSetupId) return
-  if (!scrollContainerRef.value || isTwoColumns.value) return
-
-  activeMenuObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        const key = (entry.target as HTMLElement).dataset.key as SETTINGS_MENU_KEY | undefined
-        if (!key) continue
-
-        if (entry.isIntersecting) {
-          visibleMenuItems.set(key, {
-            ratio: entry.intersectionRatio,
-            top: entry.boundingClientRect.top,
-          })
-        } else {
-          visibleMenuItems.delete(key)
-        }
-      }
-
-      updateActiveMenuFromIntersections()
-    },
-    {
-      root: scrollContainerRef.value,
-      rootMargin: '-54px 0px -35% 0px',
-      threshold: [0, 0.1, 0.25, 0.5, 0.75, 1],
-    },
-  )
-
-  for (const item of menuItems.value) {
-    const element = getItemRef(item.key)
-    if (element) {
-      activeMenuObserver.observe(element)
-    }
-  }
-}
+const handleScroll = throttle(updateActiveMenuByScroll, 100)
 
 const refreshPages = async () => {
   const registrations = await navigator.serviceWorker.getRegistrations()
 
-  await Promise.allSettled(registrations.map((registration) => registration.unregister()))
+  for (const registration of registrations) {
+    registration.unregister()
+  }
   window.location.reload()
 }
 
+onUnmounted(() => {
+  settingsEditMode.value = false
+})
+
 onMounted(() => {
   rebalanceColumns()
-  setupActiveMenuObserver()
-  initialScrollFrame = requestAnimationFrame(() => {
-    initialScrollFrame = undefined
+  requestAnimationFrame(async () => {
     const scrollTo = route.query.scrollTo as SETTINGS_MENU_KEY
     if (scrollTo) {
       handleMenuClick(scrollTo)
     }
   })
-})
-
-onUnmounted(() => {
-  rebalanceColumnsId += 1
-  activeMenuObserverSetupId += 1
-  if (timeoutId.value !== undefined) clearTimeout(timeoutId.value)
-  if (flashTimer !== undefined) clearTimeout(flashTimer)
-  if (initialScrollFrame !== undefined) cancelAnimationFrame(initialScrollFrame)
-  disconnectActiveMenuObserver()
 })
 </script>

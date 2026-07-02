@@ -1,42 +1,32 @@
 <template>
   <div
-    class="flex h-full w-full flex-col"
-    :style="pagePaddingStyle"
+    class="relative flex size-full overflow-hidden"
     :class="[disableProxiesPageTextSelect ? 'select-none' : '']"
   >
-    <ProxiesCtrl />
-    <div class="flex min-h-0 w-full flex-1">
-      <FolderManagerPanel v-if="foldersUiVisible && folderManagerOpen" />
-      <div
-        class="smooth-scroll-container max-md:scrollbar-hidden relative h-full min-w-0 flex-1"
-        :class="disableProxiesPageScroll ? 'overflow-y-hidden' : 'overflow-y-scroll'"
-        :style="scrollPaddingStyle"
-        :id="PROXIES_PAGE"
-        ref="proxiesRef"
-        @scroll.passive="handleScroll"
-      >
-        <FolderTopBar v-if="foldersUiVisible" />
-        <template v-if="renderPageItems.length === 0">
-          <EmptyState
-            :icon="GlobeAltIcon"
-            :title="$t('noProxyGroups')"
-            :description="$t('noProxyGroupsDesc')"
-          />
-        </template>
-        <template v-else-if="displayTwoColumns">
-          <div class="grid grid-cols-2 gap-3 p-3 md:pr-1">
-            <div
-              v-for="idx in [0, 1]"
-              :key="idx"
-              class="flex flex-1 flex-col gap-3"
-            >
-              <component
-                v-for="name in twoColumnRenderPageItems[idx]"
-                :is="renderComponent"
-                :key="name"
-                :name="name"
-              />
-            </div>
+    <FolderManagerPanel v-if="foldersUiVisible && folderManagerOpen" />
+    <div
+      class="max-md:scrollbar-hidden relative h-full min-w-0 flex-1"
+      :class="disableProxiesPageScroll ? 'overflow-y-hidden' : 'overflow-y-scroll'"
+      :style="scrollPaddingStyle"
+      :id="PROXIES_PAGE"
+      ref="proxiesRef"
+      @scroll.passive="handleScroll"
+    >
+      <ProxiesCtrl />
+      <FolderTopBar v-if="foldersUiVisible" />
+      <template v-if="displayTwoColumns">
+        <div class="grid grid-cols-2 gap-3 p-3 md:pr-2">
+          <div
+            v-for="idx in [0, 1]"
+            :key="idx"
+            class="flex flex-1 flex-col gap-3"
+          >
+            <component
+              v-for="name in twoColumnRenderPageItems[idx]"
+              :is="renderComponent"
+              :key="name"
+              :name="name"
+            />
           </div>
         </div>
       </template>
@@ -56,7 +46,6 @@
 </template>
 
 <script setup lang="ts">
-import EmptyState from '@/components/common/EmptyState.vue'
 import ProxiesCtrl from '@/components/controls/ProxiesCtrl'
 import FolderManagerPanel from '@/components/proxies/folders/FolderManagerPanel.vue'
 import FolderTopBar from '@/components/proxies/folders/FolderTopBar.vue'
@@ -71,8 +60,8 @@ import {
 } from '@/composables/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
 import { isMiddleScreen, PROXIES_PAGE } from '@/helper/utils'
-import { GlobeAltIcon } from '@heroicons/vue/24/outline'
-import { fetchProxies, proxiesTabShow } from '@/store/proxies'
+import { fetchProxies } from '@/assembly/proxies'
+import { proxiesTabShow } from '@/assembly/proxies'
 import { disableProxiesPageTextSelect, twoColumnProxyGroup } from '@/store/settings'
 import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxyFolders'
 import { useSessionStorage } from '@vueuse/core'
@@ -82,11 +71,9 @@ const { paddingTop, paddingBottom } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,
 })
-const pagePaddingStyle = computed(() => ({
-  paddingTop: isMiddleScreen.value ? `${paddingTop.value}px` : undefined,
-}))
 const scrollPaddingStyle = computed(() => ({
-  scrollPaddingBottom: `${paddingBottom.value}px`,
+  paddingTop: isMiddleScreen.value ? `${paddingTop.value}px` : undefined,
+  scrollPaddingBottom: isMiddleScreen.value ? `${paddingBottom.value}px` : undefined,
 }))
 const renderPageItems = renderProxiesPageItems
 const proxiesRef = ref()

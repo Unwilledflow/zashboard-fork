@@ -289,8 +289,17 @@ Invoke-Step "Repository" {
 Invoke-Step "Stage recommended files" {
     Invoke-Git add -- .gitignore AGENTS.md CHANGELOG.md README.md eslint.config.js package.json pnpm-lock.yaml vite.config.ts src scripts WEBUI-PERFORMANCE-EVIDENCE.md
 
+    $staged = @(git diff --cached --name-only)
     foreach ($path in $excludedPaths) {
-        Invoke-Git reset -- $path 2>$null
+        $matches = @(
+            $staged | Where-Object {
+                $_ -eq $path -or $_ -like "$path/*"
+            }
+        )
+
+        foreach ($match in $matches) {
+            Invoke-Git reset -- $match
+        }
     }
 }
 

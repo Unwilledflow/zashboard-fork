@@ -1,48 +1,32 @@
 <script setup lang="ts">
-import { handlerProxySelect } from '@/store/proxies'
-import {
-  activeFolderCanSelectNodes,
-  nodeIncludedInActiveFolder,
-  toggleNodeInActiveFolder,
-} from '@/store/proxyFolders'
+import { useCalculateMaxProxies } from '@/composables/proxiesScroll'
+import { handlerProxySelect } from '@/assembly/proxies'
 import { computed } from 'vue'
 import ProxyNodeCard from './ProxyNodeCard.vue'
 import ProxyNodeGrid from './ProxyNodeGrid.vue'
-import VirtualProxyNodeGrid from './VirtualProxyNodeGrid.vue'
 
 const props = defineProps<{
   name: string
   now?: string
   renderProxies: string[]
-  nestedScrollSurface?: boolean
 }>()
 
-const isVirtualGrid = computed(() => props.renderProxies.length > 200)
+const { maxProxies } = useCalculateMaxProxies(
+  props.renderProxies.length,
+  props.renderProxies.indexOf(props.now ?? ''),
+)
+const proxies = computed(() => props.renderProxies.slice(0, maxProxies.value))
 </script>
 
 <template>
-  <VirtualProxyNodeGrid
-    v-if="isVirtualGrid"
-    :name="name"
-    :now="now"
-    :nodes="renderProxies"
-    :node-folder-selectable="activeFolderCanSelectNodes"
-  />
-  <ProxyNodeGrid
-    v-else
-    :nested-scroll-surface="nestedScrollSurface"
-  >
+  <ProxyNodeGrid>
     <ProxyNodeCard
-      v-for="node in renderProxies"
+      v-for="node in proxies"
       :key="node"
       :name="node"
       :group-name="name"
       :active="node === now"
-      :nested-scroll-surface="nestedScrollSurface"
-      :node-folder-selectable="activeFolderCanSelectNodes"
-      :node-folder-active="nodeIncludedInActiveFolder(name, node)"
       @click.stop="handlerProxySelect(name, node)"
-      @toggle-node-folder="toggleNodeInActiveFolder(name, node)"
     />
   </ProxyNodeGrid>
 </template>

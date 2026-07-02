@@ -1,18 +1,8 @@
 <template>
   <div :class="{ 'opacity-50': isDisabled, 'scroller-item': 1 }">
     <div
-      class="hover:bg-base-200/40 flex flex-col gap-3 overflow-hidden px-3 py-2 text-sm transition-colors"
-      :class="{
-        'cursor-pointer': isSelectable,
-      }"
-      :role="isSelectable && !props.rule.disabled ? 'button' : undefined"
-      :tabindex="isSelectable && !props.rule.disabled ? 0 : undefined"
-      :aria-expanded="isSelectable && !props.rule.disabled ? !isCollapsed : undefined"
-      @click="clickHandler"
-      @keydown.enter.prevent="handleRowKeydown"
-      @keydown.space.prevent="handleRowKeydown"
-      @contextmenu.prevent.stop="openContextMenu"
-      v-bind="longPressBindings"
+      class="transparent-collapse collapse rounded-none!"
+      :class="isExpanded ? 'collapse-open' : 'collapse-close'"
     >
       <div
         class="collapse-title hover:bg-base-200/40 flex min-h-0 flex-col gap-3 overflow-hidden px-3 py-2 text-sm transition-colors"
@@ -90,113 +80,41 @@
             :interactive="!isCollapsed"
             @update:selected="selected = $event"
           />
-          <template v-if="rule.payload"> : </template>
-        </span>
-        <span
-          class="ml-2"
-          v-if="rule.payload"
-        >
-          <HighlightText
-            :text="rule.payload"
-            :filter="rulesFilter"
-          />
-        </span>
-        <span
-          v-if="typeof size === 'number' && size !== -1"
-          class="text-base-content/50 ml-1 text-xs tabular-nums"
-        >
-          ({{ size }})
-          <QuestionMarkCircleIcon
-            v-if="size === 0"
-            class="-mt-1 ml-1 inline-block h-4 w-4"
-            @mouseenter="showMMDBSizeTip"
-          />
-        </span>
-        <button
-          v-if="isUpdateableRuleSet"
-          type="button"
-          :class="
-            twMerge(
-              'btn btn-circle btn-ghost btn-xs -mt-[2px] ml-1',
-              isUpdating ? 'animate-spin' : '',
-            )
-          "
-          :aria-label="t('refresh')"
-          :title="t('refresh')"
-          :disabled="isUpdating"
-          :aria-busy="isUpdating"
-          @click.stop="updateRuleProviderClickHandler"
-        >
-          <ArrowPathIcon
-            class="h-3.5 w-3.5 opacity-60"
-            aria-hidden="true"
-          />
-        </button>
-        <InformationCircleIcon
-          v-if="rule.extra"
-          class="-mt-[2px] ml-1 inline-block h-4 w-4 opacity-60"
-          @mouseenter="showRuleHitInfoTip"
-          @click.stop
-        />
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <input
-          v-if="rule.uuid || rule.extra"
-          type="checkbox"
-          class="toggle toggle-sm"
-          :checked="!isDisabled"
-          :aria-label="isDisabled ? t('enable') : t('disable')"
-          :disabled="isTogglingDisabled"
-          :aria-busy="isTogglingDisabled"
-          @change="toggleRuleDisabledHandler"
-          @click.stop
-        />
-        <ProxyChainPath
-          :proxy="rule.proxy"
-          :selected="selected"
-          :collapsed="isCollapsed"
-          :show-now-node="displayNowNodeInRule"
-          :show-latency="displayLatencyInRule"
-          :filter="rulesFilter"
-          :interactive="!isCollapsed"
-          @update:selected="selected = $event"
-        />
+
+      <div
+        class="collapse-content p-0"
+        @transitionend="handlerExpandTransitionEnd"
+      >
+        <template v-if="showExpandedContent">
+          <div class="border-base-content/3 border-b"></div>
+          <ProxyGroup
+            :name="selected"
+            :force-open="true"
+            class="transparent-collapse bg-base-200/30"
+          />
+        </template>
       </div>
     </div>
-
-    <template v-if="isSelectable && !isCollapsed">
-      <div class="border-base-content/3 border-b"></div>
-      <ProxyGroup
-        :name="selected"
-        :force-open="true"
-        class="transparent-collapse bg-base-200/40! rounded-none!"
-      />
-    </template>
-    <IOSContextMenu
-      v-model="contextMenuOpen"
-      :title="contextMenuTitle"
-      :description="contextMenuDescription"
-      :actions="contextMenuActions"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { disconnectByIdAPI } from '@/assembly/connections'
+import { useBounceOnVisible } from '@/composables/bouncein'
+import { getConnectionRulePayload } from '@/helper'
+import { useTooltip } from '@/helper/tooltip'
+import { activeConnections } from '@/store/connections'
+import { proxyGroupList } from '@/assembly/proxies'
 import {
-  disconnectByIdAPI,
-  isRequestCanceled,
+  fetchRules,
+  ruleProviderList,
+  rulesFilter,
   toggleRuleDisabledAPI,
   toggleRuleDisabledSingBoxAPI,
   updateRuleProviderAPI,
-} from '@/api'
-import IOSContextMenu, { type IOSContextAction } from '@/components/common/IOSContextMenu.vue'
-import { useBounceOnVisible } from '@/composables/bouncein'
-import { useLongPress } from '@/composables/useIOSGestures'
-import { showNotification } from '@/helper/notification'
-import { useTooltip } from '@/helper/tooltip'
-import { activeConnections } from '@/store/connections'
-import { proxyGroupList } from '@/store/proxies'
-import { fetchRules, ruleProviderList, rulesFilter } from '@/store/rules'
+} from '@/assembly/rules'
 import {
   disconnectOnRuleDisable,
   displayLatencyInRule,
@@ -205,24 +123,13 @@ import {
 import type { Rule } from '@/types'
 import {
   ArrowPathIcon,
-  ClipboardDocumentIcon,
   InformationCircleIcon,
-  PowerIcon,
   QuestionMarkCircleIcon,
 } from '@heroicons/vue/24/outline'
 import dayjs from 'dayjs'
 import { twMerge } from 'tailwind-merge'
 import type { Ref } from 'vue'
-import {
-  computed,
-  createApp,
-  defineComponent,
-  h,
-  inject,
-  onBeforeUnmount,
-  onUnmounted,
-  ref,
-} from 'vue'
+import { computed, createApp, defineComponent, h, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HighlightText from '../common/HighlightText.vue'
 import ProxyChainPath from '../common/ProxyChainPath.vue'
@@ -268,18 +175,6 @@ const size = computed(() => {
 
 const isUpdating = ref(false)
 const isTogglingDisabled = ref(false)
-let updateRuleProviderController: AbortController | undefined
-let toggleRuleDisabledController: AbortController | undefined
-let updateRuleProviderSeq = 0
-let toggleRuleDisabledSeq = 0
-
-const isCurrentUpdate = (controller: AbortController, seq: number) => {
-  return updateRuleProviderController === controller && updateRuleProviderSeq === seq
-}
-
-const isCurrentToggle = (controller: AbortController, seq: number) => {
-  return toggleRuleDisabledController === controller && toggleRuleDisabledSeq === seq
-}
 const isDisabled = computed(() => {
   const rule = props.rule
 
@@ -306,65 +201,41 @@ const isUpdateableRuleSet = computed(() => {
 const updateRuleProviderClickHandler = async () => {
   if (isUpdating.value) return
 
-  updateRuleProviderController?.abort()
-  const controller = new AbortController()
-  const seq = ++updateRuleProviderSeq
-  updateRuleProviderController = controller
   isUpdating.value = true
-  try {
-    await updateRuleProviderAPI(props.rule.payload, controller.signal)
-    if (isCurrentUpdate(controller, seq)) await fetchRules()
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    // Request interceptor surfaces API failures; keep this click handler settled.
-  } finally {
-    if (isCurrentUpdate(controller, seq)) {
-      isUpdating.value = false
-      updateRuleProviderController = undefined
-    }
-  }
+  await updateRuleProviderAPI(props.rule.payload)
+  await fetchRules()
+  isUpdating.value = false
 }
 
 const toggleRuleDisabledHandler = async () => {
   if (isTogglingDisabled.value) return
 
-  toggleRuleDisabledController?.abort()
-  const controller = new AbortController()
-  const seq = ++toggleRuleDisabledSeq
-  toggleRuleDisabledController = controller
   try {
     isTogglingDisabled.value = true
     const willBeDisabled = !isDisabled.value
 
     if (props.rule.uuid) {
-      await toggleRuleDisabledSingBoxAPI(props.rule.uuid, controller.signal)
+      await toggleRuleDisabledSingBoxAPI(props.rule.uuid)
     } else {
-      await toggleRuleDisabledAPI({ [props.rule.index]: willBeDisabled }, controller.signal)
+      await toggleRuleDisabledAPI({ [props.rule.index]: willBeDisabled })
     }
-
-    if (!isCurrentToggle(controller, seq)) return
 
     if (willBeDisabled && disconnectOnRuleDisable.value) {
       const matchingConnections = activeConnections.value.filter((conn) => {
         const ruleTypeMatches = conn.rule === props.rule.type
-        const rulePayloadMatches = (conn.rulePayload || '') === (props.rule.payload || '')
+        const rulePayloadMatches = getConnectionRulePayload(conn) === (props.rule.payload || '')
+
         return ruleTypeMatches && rulePayloadMatches
       })
 
       if (matchingConnections.length > 0) {
-        await Promise.allSettled(matchingConnections.map((conn) => disconnectByIdAPI(conn.id)))
+        matchingConnections.forEach((conn) => disconnectByIdAPI(conn.id))
       }
     }
 
-    if (isCurrentToggle(controller, seq)) await fetchRules()
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    // Request interceptor surfaces API failures; keep this click handler settled.
+    await fetchRules()
   } finally {
-    if (isCurrentToggle(controller, seq)) {
-      isTogglingDisabled.value = false
-      toggleRuleDisabledController = undefined
-    }
+    isTogglingDisabled.value = false
   }
 }
 
@@ -407,124 +278,15 @@ const showRuleHitInfoTip = (e: Event) => {
   showTip(e, mountEl, {
     delay: [500, 0],
     trigger: 'mouseenter',
-    // Tear down the Vue subtree when tippy hides so we don't leak one app per hover.
-    onHidden: () => {
-      app.unmount()
-    },
   })
 }
 
-const suppressClickAfterLongPress = ref(false)
-let suppressClickTimer: ReturnType<typeof setTimeout> | undefined
-
 const clickHandler = () => {
-  if (suppressClickAfterLongPress.value) {
-    suppressClickAfterLongPress.value = false
-    return
-  }
   if (isSelectable.value && !props.rule.disabled) {
     expandedRule.value = isCollapsed.value ? ruleKey.value : null
     selected.value = props.rule.proxy
   }
 }
 
-const handleRowKeydown = (e: KeyboardEvent) => {
-  if (e.target !== e.currentTarget) return
-  clickHandler()
-}
-
-const contextMenuOpen = ref(false)
-const contextMenuTitle = computed(() => props.rule.payload || props.rule.type)
-const contextMenuDescription = computed(() => {
-  if (props.rule.payload) return `${props.rule.type} → ${props.rule.proxy}`
-  return props.rule.proxy
-})
-
-const openContextMenu = () => {
-  suppressClickAfterLongPress.value = true
-  contextMenuOpen.value = true
-  // Auto-clear the flag if no click arrives shortly after (e.g. right-click on
-  // desktop never emits a follow-up click). Without this the next legitimate
-  // tap on the row would be swallowed.
-  if (suppressClickTimer !== undefined) clearTimeout(suppressClickTimer)
-  suppressClickTimer = setTimeout(() => {
-    suppressClickAfterLongPress.value = false
-    suppressClickTimer = undefined
-  }, 350)
-}
-
-const copyPayload = async () => {
-  const text = props.rule.payload || props.rule.type
-  try {
-    await navigator.clipboard?.writeText(text)
-    showNotification({
-      content: 'copySuccess',
-      type: 'alert-success',
-      timeout: 1200,
-    })
-  } catch {
-    showNotification({ content: 'copyFailed', type: 'alert-error' })
-  }
-}
-
-const contextMenuActions = computed<IOSContextAction[]>(() => {
-  const actions: IOSContextAction[] = []
-  if (props.rule.uuid || props.rule.extra) {
-    actions.push({
-      id: 'toggle',
-      label: isDisabled.value ? t('enable') : t('disable'),
-      icon: PowerIcon,
-      destructive: !isDisabled.value,
-      onSelect: () => toggleRuleDisabledHandler(),
-    })
-  }
-  if (isUpdateableRuleSet.value) {
-    actions.push({
-      id: 'refresh',
-      label: t('refresh'),
-      icon: ArrowPathIcon,
-      onSelect: () => updateRuleProviderClickHandler(),
-    })
-  }
-  actions.push({
-    id: 'copy',
-    label: t('copy'),
-    icon: ClipboardDocumentIcon,
-    onSelect: () => copyPayload(),
-  })
-  if (isSelectable.value) {
-    actions.push({
-      id: 'details',
-      label: t('details'),
-      icon: InformationCircleIcon,
-      onSelect: () => {
-        if (!props.rule.disabled) {
-          expandedRule.value = ruleKey.value
-          selected.value = props.rule.proxy
-        }
-      },
-    })
-  }
-  return actions
-})
-
-const longPressBindings = useLongPress({
-  duration: 480,
-  onLongPress: openContextMenu,
-})
-
 useBounceOnVisible()
-
-onUnmounted(() => {
-  if (suppressClickTimer !== undefined) clearTimeout(suppressClickTimer)
-})
-
-onBeforeUnmount(() => {
-  updateRuleProviderController?.abort()
-  toggleRuleDisabledController?.abort()
-  updateRuleProviderSeq += 1
-  toggleRuleDisabledSeq += 1
-  updateRuleProviderController = undefined
-  toggleRuleDisabledController = undefined
-})
 </script>

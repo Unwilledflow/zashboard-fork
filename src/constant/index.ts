@@ -52,8 +52,12 @@ export enum CONNECTIONS_TABLE_ACCESSOR_KEY {
   SniffHost = 'sniffHost',
   Destination = 'destination',
   DestinationType = 'destinationType',
+  GeoIP = 'geoip',
   RemoteAddress = 'remoteAddress',
   InboundUser = 'inboundUser',
+  Protocol = 'protocol',
+  OutboundType = 'outboundType',
+  FromOutbound = 'fromOutbound',
 }
 
 export enum TABLE_WIDTH_MODE {
@@ -288,6 +292,14 @@ export enum IP_INFO_API {
   IPWHOIS = 'ipwho.is',
   IPAPI = 'ipapi.is',
 }
+
+// GeoLite2 databases (country + ASN), loaded once from the CDN and cached in the
+// browser. Served through jsdelivr so the browser gets the CORS headers a
+// cross-origin fetch needs.
+export const GEOIP_COUNTRY_DATABASE_URL =
+  'https://testingcf.jsdelivr.net/gh/P3TERX/GeoLite.mmdb@download/GeoLite2-Country.mmdb'
+export const GEOIP_ASN_DATABASE_URL =
+  'https://testingcf.jsdelivr.net/gh/P3TERX/GeoLite.mmdb@download/GeoLite2-ASN.mmdb'
 
 export enum SETTINGS_MENU_KEY {
   general = 'generalSettings',

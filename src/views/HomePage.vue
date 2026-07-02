@@ -22,14 +22,13 @@
         <div
           class="smooth-scroll-container absolute inset-0 flex h-full w-full flex-col overflow-x-hidden overflow-y-auto"
         >
-          <div
+          <Transition
+            :name="(route.meta.transition as string) || 'fade'"
             v-if="isMiddleScreen"
-            :key="route.fullPath"
-            class="route-page"
           >
             <Component :is="Component" />
-          </div>
-          <Component
+          </Transition>
+          <Transition
             v-else
             name="page"
             mode="out-in"
@@ -38,38 +37,39 @@
           </Transition>
         </div>
 
-        <nav
-          v-if="isMiddleScreen"
-          class="dock-shell transition-opacity duration-200 ease-out"
-          :class="dockHidden && 'pointer-events-none opacity-0'"
-          :aria-label="$t('mainNavigation')"
-          :aria-hidden="dockHidden ? 'true' : undefined"
-          :inert="dockHidden ? true : undefined"
-          ref="dockRef"
-        >
-          <div class="dock dock-xs h-[52px]">
-            <button
-              v-for="r in renderRoutes"
-              :key="r"
-              type="button"
-              @click="navigateDockRoute(r)"
-              class="dock-button h-[52px] flex-col items-center justify-center pt-1.5"
-              :class="r === route.name && 'dock-active'"
-              :aria-label="$t(r)"
-              :aria-current="r === route.name ? 'page' : undefined"
-            >
-              <component
-                :is="ROUTE_ICON_MAP[r]"
-                class="dock-icon h-5 w-5 flex-shrink-0"
-                aria-hidden="true"
-                focusable="false"
-              />
-              <span class="dock-label">
-                {{ $t(r) }}
-              </span>
-            </button>
-          </div>
-        </nav>
+        <template v-if="isMiddleScreen">
+          <nav
+            class="dock-shell transition-opacity duration-200 ease-out"
+            :class="dockHidden && 'pointer-events-none opacity-0'"
+            :aria-label="$t('mainNavigation')"
+            :aria-hidden="dockHidden ? 'true' : undefined"
+            :inert="dockHidden ? true : undefined"
+            ref="dockRef"
+          >
+            <div class="dock dock-xs h-[52px]">
+              <button
+                v-for="r in renderRoutes"
+                :key="r"
+                type="button"
+                @click="navigateDockRoute(r)"
+                class="dock-button h-[52px] flex-col items-center justify-center pt-1.5"
+                :class="r === route.name && 'dock-active'"
+                :aria-label="$t(r)"
+                :aria-current="r === route.name ? 'page' : undefined"
+              >
+                <component
+                  :is="ROUTE_ICON_MAP[r]"
+                  class="dock-icon h-5 w-5 flex-shrink-0"
+                  aria-hidden="true"
+                  focusable="false"
+                />
+                <span class="dock-label">
+                  {{ $t(r) }}
+                </span>
+              </button>
+            </div>
+          </nav>
+        </template>
       </div>
     </RouterView>
 
@@ -101,28 +101,29 @@
 </template>
 
 <script setup lang="ts">
-import { isBackendAvailable } from '@/api'
+import { isBackendAvailable } from '@/assembly/backend'
 import DialogWrapper from '@/components/common/DialogWrapper.vue'
 import SideBar from '@/components/sidebar/SideBar.vue'
 import { MOBILE_DOCK_RESERVED_BOTTOM, dockTop } from '@/composables/paddingViews'
 import { disableProxiesPageScroll } from '@/composables/proxies'
-import { useSettings } from '@/composables/settings'
+import { checkUIUpdate } from '@/assembly/version'
 import { useSwipeRouter } from '@/composables/swipe'
 import { PROXY_TAB_TYPE, ROUTE_ICON_MAP, ROUTE_NAME, RULE_TAB_TYPE } from '@/constant'
 import { renderRoutes } from '@/helper'
 import { showNotification } from '@/helper/notification'
 import { getLabelFromBackend, isMiddleScreen } from '@/helper/utils'
-import { fetchConfigs } from '@/store/config'
-import { initConnections, pauseConnections, resumeConnections } from '@/store/connections'
-import { initLogs, pauseLogs, resumeLogs } from '@/store/logs'
-import { initSatistic, pauseSatistic, resumeSatistic } from '@/store/overview'
-import { fetchProxies, proxiesTabShow } from '@/store/proxies'
-import { fetchRules, rulesTabShow } from '@/store/rules'
-import { isSidebarCollapsed, lowPowerMode } from '@/store/settings'
+import { fetchConfigs } from '@/assembly/config'
+import { initConnections } from '@/store/connections'
+import { initLogs } from '@/store/logs'
+import { initSatistic } from '@/store/overview'
+import { fetchProxies, resetProxies } from '@/assembly/proxies'
+import { proxiesTabShow } from '@/assembly/proxies'
+import { fetchRules, rulesTabShow } from '@/assembly/rules'
+import { isSidebarCollapsed } from '@/store/settings'
 import { activeBackend, activeUuid, backendList } from '@/store/setup'
 import type { Backend } from '@/types'
 import { useDocumentVisibility, useElementBounding } from '@vueuse/core'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 const router = useRouter()
@@ -134,26 +135,9 @@ const navigateDockRoute = (name: ROUTE_NAME) => {
   void router.push({ name, replace: true })
 }
 
-const dockRef = ref<HTMLElement>()
+const dockRef = ref<HTMLDivElement>()
 const { top: dockRefTop } = useElementBounding(dockRef)
 const dockHidden = computed(() => disableProxiesPageScroll.value)
-
-const documentVisible = useDocumentVisibility()
-const shouldRunRealtimeStreams = computed(() => {
-  return documentVisible.value === 'visible' && !lowPowerMode.value
-})
-const pauseRealtimeStreams = () => {
-  pauseConnections()
-  pauseLogs()
-  pauseSatistic()
-}
-
-const resumeRealtimeStreams = () => {
-  if (!activeBackend.value || !shouldRunRealtimeStreams.value) return
-  resumeConnections()
-  resumeLogs()
-  resumeSatistic()
-}
 
 const syncSidebarLayoutState = () => {
   sidebarLayoutCollapsed.value = isSidebarCollapsed.value
@@ -195,11 +179,9 @@ watch(
 
 watch(
   activeUuid,
-  () => {
-    if (!activeBackend.value) {
-      pauseRealtimeStreams()
-      return
-    }
+  async () => {
+    await resetProxies()
+    if (!activeUuid.value) return
     rulesTabShow.value = RULE_TAB_TYPE.RULES
     proxiesTabShow.value = PROXY_TAB_TYPE.PROXIES
     fetchConfigs()
@@ -208,10 +190,6 @@ watch(
     initConnections()
     initLogs()
     initSatistic()
-
-    if (!shouldRunRealtimeStreams.value) {
-      pauseRealtimeStreams()
-    }
   },
   {
     immediate: true,
@@ -270,22 +248,24 @@ const autoSwitchBackend = async () => {
   }
 }
 
+const documentVisible = useDocumentVisibility()
+
 watch(
   documentVisible,
   async () => {
     const checkSeq = ++backendAvailabilityCheckSeq
-    if (!activeBackend.value || backendList.value.length < 2 || !shouldRunRealtimeStreams.value) {
+    if (
+      !activeBackend.value ||
+      backendList.value.length < 2 ||
+      documentVisible.value !== 'visible'
+    ) {
       return
     }
     try {
       const activeBackendUuid = activeBackend.value.uuid
       const isAvailable = await isBackendAvailable(activeBackend.value)
 
-      if (
-        checkSeq !== backendAvailabilityCheckSeq ||
-        activeBackendUuid !== activeUuid.value ||
-        !shouldRunRealtimeStreams.value
-      ) {
+      if (checkSeq !== backendAvailabilityCheckSeq || activeBackendUuid !== activeUuid.value) {
         return
       }
 
@@ -293,7 +273,7 @@ watch(
         autoSwitchBackendDialog.value = true
       }
     } catch {
-      if (checkSeq !== backendAvailabilityCheckSeq || !shouldRunRealtimeStreams.value) {
+      if (checkSeq !== backendAvailabilityCheckSeq) {
         return
       }
       autoSwitchBackendDialog.value = true
@@ -304,21 +284,10 @@ watch(
   },
 )
 
-watch(shouldRunRealtimeStreams, (shouldRun) => {
-  if (!shouldRun) {
-    pauseRealtimeStreams()
-    return
-  }
-
-  resumeRealtimeStreams()
+watch(documentVisible, () => {
+  if (documentVisible.value !== 'visible') return
   fetchProxies()
 })
 
-const { cancelUIUpdateCheck, scheduleUIUpdateCheck } = useSettings()
-
-scheduleUIUpdateCheck()
-
-onBeforeUnmount(() => {
-  cancelUIUpdateCheck()
-})
+checkUIUpdate()
 </script>

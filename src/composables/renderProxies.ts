@@ -1,7 +1,6 @@
+import { getLatencyByName } from '@/assembly/proxies'
 import { NOT_CONNECTED, PROXY_SORT_TYPE } from '@/constant'
 import { isProxyGroup } from '@/helper'
-import { getLatencyByName } from '@/store/proxies'
-import { activeFolderNodeFilterForGroup } from '@/store/proxyFolders'
 import {
   hideUnavailableProxies,
   proxyGroupFilterMap,
@@ -9,100 +8,57 @@ import {
   useSmartGroupSort,
 } from '@/store/settings'
 import { smartOrderMap } from '@/store/smart'
-import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
+import { computed, type ComputedRef } from 'vue'
 import { isProxyNodeSearchMode, matchProxySearchKeyword, proxySearchKeyword } from './proxySearch'
 
 type LatencyMap = Map<string, number>
-type LatencyGetter = (name: string) => number
 
-export function useRenderProxyList(
-  proxies: ComputedRef<string[]>,
-  groupName?: string,
-  renderListEnabled: MaybeRefOrGetter<boolean> = true,
-) {
-  const renderProxyState = computed(() =>
-    getRenderProxyState(proxies.value, groupName, toValue(renderListEnabled)),
-  )
-  const renderProxies = computed(() => renderProxyState.value.renderProxies)
+export function useRenderProxyList(proxies: ComputedRef<string[]>, groupName?: string) {
+  const renderProxies = computed(() => getRenderProxies(proxies.value, groupName))
 
-  const proxiesCount = computed(() => `${renderProxyState.value.available}/${proxies.value.length}`)
+  const proxiesCount = computed(() => {
+    const available = renderProxies.value.filter(
+      (proxy) => getLatencyByName(proxy, groupName) !== NOT_CONNECTED,
+    ).length
+    return `${available}/${proxies.value.length}`
+  })
 
   return { renderProxies, proxiesCount }
 }
 
-const getRenderProxyState = (
-  proxies: string[],
-  groupName: string | undefined,
-  renderListEnabled: boolean,
-) => {
-  if (!renderListEnabled) {
-    return { renderProxies: [], available: proxies.length }
-  }
-
-  const latencyMap: LatencyMap = new Map()
-  const getLatency: LatencyGetter = (name) => {
-    const cached = latencyMap.get(name)
-    if (cached !== undefined) return cached
-
-    const latency = getLatencyByName(name, groupName)
-    latencyMap.set(name, latency)
-
-    return latency
-  }
-  const filtered = filterProxies(proxies, groupName, getLatency)
-  const renderProxies = sortProxies(filtered, groupName, getLatency)
-  const available = countAvailableProxies(filtered, getLatency)
-
-  return { renderProxies, available }
+const getRenderProxies = (proxies: string[], groupName: string | undefined) => {
+  const latencyMap: LatencyMap = new Map(
+    proxies.map((name) => [name, getLatencyByName(name, groupName)]),
+  )
+  const filtered = filterProxies(proxies, groupName, latencyMap)
+  return sortProxies(filtered, groupName, latencyMap)
 }
 
 const filterProxies = (
   proxies: string[],
   groupName: string | undefined,
-  getLatency: LatencyGetter,
+  latencyMap: LatencyMap,
 ) => {
-  const keyword = isProxyNodeSearchMode.value ? proxySearchKeyword.value : ''
+  let result = proxies
+
+  if (hideUnavailableProxies.value) {
+    result = result.filter((name) => isProxyGroup(name) || latencyMap.get(name)! > NOT_CONNECTED)
+  }
+
+  if (isProxyNodeSearchMode.value && proxySearchKeyword.value) {
+    const keyword = proxySearchKeyword.value
+    result = result.filter((name) => matchProxySearchKeyword(name, keyword))
+  }
+
   const groupKeyword = groupName ? proxyGroupFilterMap.value[groupName] : ''
-  const activeFolderNodeFilter = groupName ? activeFolderNodeFilterForGroup(groupName) : null
-
-  if (!hideUnavailableProxies.value && !keyword && !groupKeyword && !activeFolderNodeFilter) {
-    return proxies
+  if (groupKeyword) {
+    result = result.filter((name) => matchProxySearchKeyword(name, groupKeyword))
   }
 
-  return proxies.filter((name) => {
-    if (activeFolderNodeFilter && !activeFolderNodeFilter.has(name)) {
-      return false
-    }
-    if (hideUnavailableProxies.value && !isProxyGroup(name) && getLatency(name) <= NOT_CONNECTED) {
-      return false
-    }
-    if (keyword && !matchProxySearchKeyword(name, keyword)) {
-      return false
-    }
-    if (groupKeyword && !matchProxySearchKeyword(name, groupKeyword)) {
-      return false
-    }
-    return true
-  })
+  return result
 }
 
-const countAvailableProxies = (proxies: string[], getLatency: LatencyGetter) => {
-  let available = 0
-
-  for (const proxy of proxies) {
-    if (getLatency(proxy) !== NOT_CONNECTED) {
-      available += 1
-    }
-  }
-
-  return available
-}
-
-const sortProxies = (
-  proxies: string[],
-  groupName: string | undefined,
-  getLatency: LatencyGetter,
-) => {
+const sortProxies = (proxies: string[], groupName: string | undefined, latencyMap: LatencyMap) => {
   if (groupName && useSmartGroupSort.value && smartOrderMap.value[groupName]) {
     return sortBySmartOrder(proxies, smartOrderMap.value[groupName])
   }
@@ -117,7 +73,7 @@ const sortProxies = (
     ;(isProxyGroup(proxy) ? groups : nodes).push(proxy)
   })
 
-  const sortFunc = getSortFunc(proxySortType.value, getLatency)
+  const sortFunc = getSortFunc(proxySortType.value, latencyMap)
   return groups.concat(nodes.sort(sortFunc))
 }
 
@@ -129,9 +85,9 @@ const sortBySmartOrder = (proxies: string[], orderMap: Record<string, number>) =
   })
 }
 
-const getSortFunc = (sortType: PROXY_SORT_TYPE, getLatency: LatencyGetter) => {
+const getSortFunc = (sortType: PROXY_SORT_TYPE, latencyMap: LatencyMap) => {
   const latencyFor = (name: string) => {
-    const latency = getLatency(name)
+    const latency = latencyMap.get(name)!
     return latency === 0 ? Infinity : latency
   }
   switch (sortType) {

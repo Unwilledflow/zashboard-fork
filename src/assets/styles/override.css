@@ -3,6 +3,8 @@
   /* Base layer extensions kept here; iOS design tokens live in ios-variables.css. */
   --color-base-150: color-mix(in oklch, var(--color-base-100) 50%, var(--color-base-200));
   --color-base-border: color-mix(in srgb, var(--color-base-content) 10%, transparent);
+  --radius-field: 0.625rem;
+  --radius-selector: 0.5rem;
 }
 
 html {
@@ -47,6 +49,8 @@ input,
 select,
 textarea {
   font: inherit;
+
+  /* 统一各主题的圆角令牌，让所有输入控件风格更现代 */
 }
 
 @theme inline {
@@ -90,6 +94,7 @@ textarea {
 
 @utility select {
   @apply bg-base-200/70 w-auto border-none;
+  appearance: none;
   border-radius: 12px;
   box-shadow: var(--ios-control-shadow);
   transition:

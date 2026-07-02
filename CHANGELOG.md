@@ -2,6 +2,56 @@
 
 # Changelog
 
+## [3.12.1](https://github.com/Zephyruso/zashboard/compare/v3.12.0...v3.12.1) (2026-07-02)
+
+
+### Bug Fixes
+
+* add download speed display to ProxyGroupHeaderForMobile component ([9544f9c](https://github.com/Zephyruso/zashboard/commit/9544f9c98416a465839913740eec734fdefc6832))
+* enhance layout and styling of ChartsCard, NetworkCard, and FolderTopBar components for improved responsiveness ([db75744](https://github.com/Zephyruso/zashboard/commit/db75744540d523654ac0fd48337e071ed01e37ad))
+* replace icons in BackendSwitch component for consistency ([d2f9452](https://github.com/Zephyruso/zashboard/commit/d2f9452a91b8c3bbb8b721560fcaf9e2dc64c99b))
+* update routing for manual backend setup and enhance backend retrieval logic in SetupPage ([656412e](https://github.com/Zephyruso/zashboard/commit/656412e25e2ca27064d87d4cbf4b86dd80a6d486))
+
+## [3.12.0](https://github.com/Zephyruso/zashboard/compare/v3.11.0...v3.12.0) (2026-06-29)
+
+
+### Features
+
+* add BackendUptime component to display server uptime and integrate startedAt functionality ([bed57f2](https://github.com/Zephyruso/zashboard/commit/bed57f212e412a3f9a891527ae03d76c358f8fa7))
+* add keyboard shortcut for toggling manage hidden group ([f1d81e9](https://github.com/Zephyruso/zashboard/commit/f1d81e9fad587e8191e74dadf173baa0d979ed44))
+* enhance ConnectionStatus component with latency statistics and add LatencyChart for visual representation ([314afeb](https://github.com/Zephyruso/zashboard/commit/314afebbc474d0c876fa0f308c7ecc87818db5c5))
+
+
+### Bug Fixes
+
+* add icon mapping to proxies based on user configuration for enhanced visual representation ([357a9d5](https://github.com/Zephyruso/zashboard/commit/357a9d52f76973196c5eecfecd6990230ad7fe72))
+* adjust padding and styling in SettingsCtrl and SettingsPage components ([0d53688](https://github.com/Zephyruso/zashboard/commit/0d536888d23683cb4e0d3b471d51fc7e2c1105d3))
+* adjust setting item label flex properties and update select width in ProxiesSettings component ([83dda30](https://github.com/Zephyruso/zashboard/commit/83dda306721f3a390b4f57fafc9c78d013fe07a9))
+* enhance settings menu localization with new translations and update layout for better responsiveness ([5ea0645](https://github.com/Zephyruso/zashboard/commit/5ea0645f0c6d1f024f3a9c28f300ff0554f277ee))
+* enhance visual consistency by applying 'need-blur' class to various components ([781025e](https://github.com/Zephyruso/zashboard/commit/781025e0082d81d769ffc9176efddbe534da7299))
+* optimize rendering of selects in ConnectionHistory and improve button opacity handling in SetupPage ([396dc04](https://github.com/Zephyruso/zashboard/commit/396dc04567e2da1ab4433aa87b0f39a17da5be25))
+* remove default appearance for select utility to enhance styling ([6f65c3b](https://github.com/Zephyruso/zashboard/commit/6f65c3bf9d07384d92ada902ba46b45007fa35f1))
+* treat sing-box connections with closedAt &gt; 0 as closed ([9150a53](https://github.com/Zephyruso/zashboard/commit/9150a53e561bab97c14a924eb94bb98b197b64fb))
+* update backend type handling in setup process and enhance README with backend API selection ([87ccd26](https://github.com/Zephyruso/zashboard/commit/87ccd26f267f3610b95500316237699c1b9c972c))
+
+## [3.11.0](https://github.com/Zephyruso/zashboard/compare/v3.10.1...v3.11.0) (2026-06-24)
+
+
+### Features
+
+* add support for sing-box native backend and refactor proxy handling ([4e2f3b5](https://github.com/Zephyruso/zashboard/commit/4e2f3b5712b3e311a252e3dd95484bd6dda30b67))
+* add USB/IP panel and server components ([8697c39](https://github.com/Zephyruso/zashboard/commit/8697c391dbebaa040aee1e31c983b6f3bb4cfbba))
+* implement SegmentedControl component and refactor tab navigation in various controls ([4fede44](https://github.com/Zephyruso/zashboard/commit/4fede4426373e5adf45fa6a9c57ac57bf60f0c74))
+* Refactor connection handling and enhance UI components ([8cee6b3](https://github.com/Zephyruso/zashboard/commit/8cee6b30a33bc1ad7d13cb7da7281f77f0b37972))
+
+
+### Bug Fixes
+
+* enhance input and toggle styles for better user experience ([629a898](https://github.com/Zephyruso/zashboard/commit/629a8986432fb906e47ff24669290a9ffe754b9f))
+* optimize backend list filtering and improve scope handling in SourceIPInput component ([c380d84](https://github.com/Zephyruso/zashboard/commit/c380d84c490ae1ee1b92e8d2e64dbd45800289d8))
+* prevent viewport panning on iOS by pinning scroll position ([953df88](https://github.com/Zephyruso/zashboard/commit/953df8811a04dc64b7c30b2898f3cfc5c6c24de1))
+* update dark-neutral theme colors for improved contrast and accessibility ([f2c8fa9](https://github.com/Zephyruso/zashboard/commit/f2c8fa919dabbcd69117a959a6ef7fa7048dee60))
+
 ## [3.10.1](https://github.com/Zephyruso/zashboard/compare/v3.10.0...v3.10.1) (2026-06-17)
 
 

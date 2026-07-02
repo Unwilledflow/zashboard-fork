@@ -1,26 +1,14 @@
 <template>
-  <div class="base-container glass overview-card w-full p-4">
-    <div
-      v-if="!isReady"
-      class="grid grid-cols-2 gap-4 lg:grid-cols-3"
-    >
-      <SkeletonCard
-        v-for="i in 3"
-        :key="i"
-      />
-    </div>
+  <div class="charts-card base-container w-full p-4">
     <!-- Surge-style stat cards -->
-    <div
-      v-else
-      class="grid grid-cols-2 gap-4 lg:grid-cols-3"
-    >
+    <div class="charts-card-grid grid grid-cols-2 gap-3">
       <!-- Upload Speed -->
-      <div class="overview-stat-card">
-        <div class="text-base-content/60 text-xs font-bold tracking-wider uppercase">
+      <div class="bg-base-200/30 flex flex-col gap-1.5 rounded-xl p-4">
+        <div class="text-base-content/60 text-xs font-semibold tracking-wider uppercase">
           {{ $t('upload') }}
         </div>
         <div class="flex items-baseline gap-1.5">
-          <span class="text-3xl font-light tabular-nums">{{ ulSpeedParts.value }}</span>
+          <span class="text-3xl font-extralight tabular-nums">{{ ulSpeedParts.value }}</span>
           <span class="text-base-content/60 text-sm">{{ ulSpeedParts.unit }}/s</span>
         </div>
         <div class="mt-1 h-14">
@@ -37,12 +25,12 @@
       </div>
 
       <!-- Download Speed -->
-      <div class="overview-stat-card">
-        <div class="text-base-content/60 text-xs font-bold tracking-wider uppercase">
+      <div class="bg-base-200/30 flex flex-col gap-1.5 rounded-xl p-4">
+        <div class="text-base-content/60 text-xs font-semibold tracking-wider uppercase">
           {{ $t('download') }}
         </div>
         <div class="flex items-baseline gap-1.5">
-          <span class="text-3xl font-light tabular-nums">{{ dlSpeedParts.value }}</span>
+          <span class="text-3xl font-extralight tabular-nums">{{ dlSpeedParts.value }}</span>
           <span class="text-base-content/60 text-sm">{{ dlSpeedParts.unit }}/s</span>
         </div>
         <div class="mt-1 h-14">
@@ -58,14 +46,16 @@
       </div>
 
       <!-- Active Connections -->
-      <div class="overview-stat-card col-span-2 lg:col-span-1">
+      <div
+        class="charts-card-connections bg-base-200/30 col-span-2 flex flex-col gap-1.5 rounded-xl p-4"
+      >
         <div
-          class="text-base-content/60 flex items-center gap-2 text-xs font-bold tracking-wider uppercase"
+          class="text-base-content/60 flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
         >
           {{ $t('connections') }}
           <span class="bg-success inline-block h-1.5 w-1.5 rounded-full" />
         </div>
-        <div class="text-3xl font-light tabular-nums">
+        <div class="text-3xl font-extralight tabular-nums">
           {{ connectionCount }}
         </div>
         <div class="mt-1 h-14">
@@ -87,9 +77,8 @@
 </template>
 
 <script setup lang="ts">
-import SkeletonCard from '@/components/common/SkeletonCard.vue'
 import MiniSparkline from '@/components/overview/MiniSparkline.vue'
-import { hasSingboxChannel } from '@/composables/backendCapability'
+import { hasSingboxChannel } from '@/assembly/backend'
 import { getToolTipForParams } from '@/helper'
 import { prettyBytesHelper } from '@/helper/utils'
 import { activeConnections, downloadTotal, uploadTotal } from '@/store/connections'
@@ -108,15 +97,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-
-const isReady = computed(() => {
-  return (
-    uploadSpeed.value > 0 ||
-    downloadSpeed.value > 0 ||
-    activeConnections.value.length > 0 ||
-    memory.value > 0
-  )
-})
 
 const splitBytes = (bytes: number) => {
   const str = prettyBytesHelper(bytes, { binary: false })
@@ -157,3 +137,19 @@ const connTooltipFormatter = (value: ToolTipParams[]) => {
     .join('\n')
 }
 </script>
+
+<style scoped>
+.charts-card {
+  container-type: inline-size;
+}
+
+@container (min-width: 768px) {
+  .charts-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .charts-card-connections {
+    grid-column: span 1 / span 1;
+  }
+}
+</style>

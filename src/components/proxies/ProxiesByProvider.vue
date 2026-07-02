@@ -1,112 +1,99 @@
 <script setup lang="ts">
 import { useCalculateMaxProxies } from '@/composables/proxiesScroll'
-import { handlerProxySelect, providerNameByProxy, proxyMap } from '@/store/proxies'
-import {
-  activeFolderCanSelectNodes,
-  nodeIncludedInActiveFolder,
-  toggleNodeInActiveFolder,
-} from '@/store/proxyFolders'
-import { computed, type CSSProperties } from 'vue'
+import { handlerProxySelect } from '@/assembly/proxies'
+import { proxyMap, proxyProviederList } from '@/assembly/proxies'
+import { computed } from 'vue'
 import ProxyNodeCard from './ProxyNodeCard.vue'
 import ProxyNodeGrid from './ProxyNodeGrid.vue'
-
-type ProviderProxyGroup = {
-  providerName: string
-  proxies: string[]
-}
 
 const props = defineProps<{
   name: string
   now: string
   renderProxies: string[]
-  nestedScrollSurface?: boolean
 }>()
 
-const activeIndex = computed(() => props.renderProxies.indexOf(props.now))
-const PROVIDER_SECTION_STYLE: CSSProperties = {
-  contain: 'layout style paint',
-  contentVisibility: 'auto',
-  containIntrinsicSize: 'auto 180px',
-}
+const groupedProxies = computed(() => {
+  const groupdProixes: Record<string, string[]> = {}
+  const providerKeys: string[] = []
 
-const { maxProxies } = useCalculateMaxProxies(() => props.renderProxies.length, activeIndex)
+  for (const proxy of props.renderProxies) {
+    const proxyNode = proxyMap.value[proxy]
+    const providerName =
+      proxyNode['provider-name'] ||
+      (proxyProviederList.value.find((group) => group.proxies.find((node) => node.name === proxy))
+        ?.name ??
+        '')
 
-const visibleProxies = computed(() => {
-  if (maxProxies.value >= props.renderProxies.length) {
-    return props.renderProxies
+    if (groupdProixes[providerName]) {
+      groupdProixes[providerName].push(proxy)
+    } else {
+      if (providerName === '') {
+        providerKeys.unshift('')
+      } else {
+        providerKeys.push(providerName)
+      }
+
+      groupdProixes[providerName] = [proxy]
+    }
   }
 
-  return props.renderProxies.slice(0, maxProxies.value)
+  return providerKeys.map((providerName) => ({
+    providerName,
+    proxies: groupdProixes[providerName],
+  }))
 })
 
-const groupedProxies = computed(() => {
-  const groupedProxiesByProvider = new Map<string, ProviderProxyGroup>()
-  const groupedProxies: ProviderProxyGroup[] = []
-  let fallbackProviderNameByProxy: Map<string, string> | undefined
+const activeIndex = groupedProxies.value.reduce((acc, { proxies }) => {
+  const index = proxies.indexOf(props.now)
 
-  const getFallbackProviderName = (proxy: string) => {
-    fallbackProviderNameByProxy ??= providerNameByProxy.value
-    return fallbackProviderNameByProxy.get(proxy)
+  if (index !== -1) {
+    return acc + index
   }
+  return acc + proxies.length
+}, 0)
 
-  for (const proxy of visibleProxies.value) {
-    const proxyNode = proxyMap.value[proxy]
-    const providerName = proxyNode['provider-name'] || getFallbackProviderName(proxy) || ''
+const { maxProxies } = useCalculateMaxProxies(props.renderProxies.length, activeIndex)
 
-    let providerProxies = groupedProxiesByProvider.get(providerName)
+const truncatedProxies = computed(() => {
+  let displayCount = 0
+  const truncatedProxies: { providerName: string; proxies: string[] }[] = []
 
-    if (!providerProxies) {
-      providerProxies = {
+  for (const { providerName, proxies } of groupedProxies.value) {
+    if (displayCount + proxies.length > maxProxies.value) {
+      truncatedProxies.push({
         providerName,
-        proxies: [],
-      }
-
-      if (providerName === '') {
-        groupedProxies.unshift(providerProxies)
-      } else {
-        groupedProxies.push(providerProxies)
-      }
-
-      groupedProxiesByProvider.set(providerName, providerProxies)
+        proxies: proxies.slice(0, maxProxies.value - displayCount),
+      })
+      break
+    } else {
+      truncatedProxies.push({ providerName, proxies })
+      displayCount += proxies.length
     }
-
-    providerProxies.proxies.push(proxy)
   }
-
-  return groupedProxies
+  return truncatedProxies
 })
 </script>
 
 <template>
-  <div
-    class="flex flex-col"
-    :class="nestedScrollSurface ? 'gap-1' : 'gap-2'"
-  >
+  <div class="flex flex-col gap-2">
     <div
-      v-for="{ providerName, proxies } in groupedProxies"
-      :key="providerName || '__default_provider__'"
-      :style="PROVIDER_SECTION_STYLE"
+      v-for="({ providerName, proxies }, index) in truncatedProxies"
+      :key="index"
     >
       <p
-        class="font-semibold"
-        :class="nestedScrollSurface ? 'my-1 text-xs' : 'my-2 text-sm'"
+        class="my-2 text-sm font-semibold"
         v-if="providerName !== ''"
       >
         {{ providerName }}
       </p>
-      <ProxyNodeGrid :nested-scroll-surface="nestedScrollSurface">
+      <ProxyNodeGrid>
         <ProxyNodeCard
           v-for="node in proxies"
           :key="node"
           :name="node"
           :group-name="name"
           :active="node === now"
-          :auto-scroll-active="false"
-          :nested-scroll-surface="true"
-          :node-folder-selectable="activeFolderCanSelectNodes"
-          :node-folder-active="nodeIncludedInActiveFolder(name, node)"
           @click.stop="handlerProxySelect(name, node)"
-          @toggle-node-folder="toggleNodeInActiveFolder(name, node)"
         />
       </ProxyNodeGrid>
     </div>

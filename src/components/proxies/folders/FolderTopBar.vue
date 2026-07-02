@@ -1,11 +1,14 @@
 <template>
   <div
-    class="proxy-folder-pillbar sticky top-3 z-10 m-3 mb-0"
+    ref="topBarRef"
+    class="bg-base-100 md:bg-base-100/80 need-blur border-base-300/50 sticky z-10 flex min-w-0 items-center gap-1 overflow-hidden shadow backdrop-blur-xl transition-all duration-300"
+    :class="isStuck ? 'm-0 rounded-none px-4 pt-2 pb-1.5' : 'mx-3 mt-3 rounded-xl p-1'"
+    :style="{ top: isMiddleScreen ? '-1px' : `${ctrlsBottom - 1}px` }"
     @touchstart="disableSwipe = true"
     @touchend="disableSwipe = false"
     @touchcancel="disableSwipe = false"
   >
-    <div class="proxy-folder-pillbar__scroller scrollbar-hidden">
+    <div class="scrollbar-hidden flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
       <FolderItem
         :id="VIRTUAL_ALL"
         :label="$t('folder_all')"
@@ -36,26 +39,21 @@
         icon="uncategorized"
         @activate="activeFolderId = VIRTUAL_UNCAT"
       />
-      <button
-        type="button"
-        class="proxy-folder-manage"
-        @click="folderManagerOpen = !folderManagerOpen"
-        :aria-label="$t('folder_manage')"
-        :title="$t('folder_manage')"
-      >
-        <Cog6ToothIcon
-          class="h-4 w-4"
-          aria-hidden="true"
-        />
-      </button>
     </div>
+    <button
+      class="btn btn-ghost btn-sm shrink-0"
+      @click="folderManagerOpen = !folderManagerOpen"
+      :title="$t('folder_manage')"
+    >
+      <Cog6ToothIcon class="h-4 w-4" />
+    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ctrlsBottom } from '@/composables/paddingViews'
 import { disableSwipe } from '@/composables/swipe'
-import { proxyGroupList } from '@/store/proxies'
+import { proxyGroupList } from '@/assembly/proxies'
 import {
   activeFolderId,
   folderCount,

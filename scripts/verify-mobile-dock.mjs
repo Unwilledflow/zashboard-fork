@@ -37,6 +37,7 @@ const expectedDarkDockThemes = [
   'dark',
   'dark-monet',
   'dark-daisyui5',
+  'dark-neutral',
   'black',
   'business',
   'night',
@@ -216,13 +217,23 @@ const getLatestBuiltCssFile = async () => {
     fail('Built index CSS file is missing; run npm run build before dock verification')
 
   const filesWithStats = await Promise.all(
-    indexCssFiles.map(async (file) => ({
-      file,
-      mtimeMs: (await stat(join(assetsRoot, file))).mtimeMs,
-    })),
+    indexCssFiles.map(async (file) => {
+      const filePath = join(assetsRoot, file)
+      const [css, fileStat] = await Promise.all([readFile(filePath, 'utf8'), stat(filePath)])
+
+      return {
+        file,
+        hasDockRules: css.includes('.dock-shell{') && css.includes('.dock-button:focus-visible'),
+        mtimeMs: fileStat.mtimeMs,
+      }
+    }),
   )
 
-  return filesWithStats.sort((a, b) => b.mtimeMs - a.mtimeMs)[0]?.file || null
+  return (
+    filesWithStats
+      .sort((a, b) => Number(b.hasDockRules) - Number(a.hasDockRules) || b.mtimeMs - a.mtimeMs)
+      [0]?.file || null
+  )
 }
 
 const runPlaywrightCliBrowserCheck = async (

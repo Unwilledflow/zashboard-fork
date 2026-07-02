@@ -33,74 +33,41 @@
       </span>
       <button
         v-if="ruleProvider.vehicleType !== 'Inline'"
-        type="button"
         :class="
           twMerge('btn btn-circle btn-ghost btn-xs sm:ml-1.5', isUpdating ? 'animate-spin' : '')
         "
-        :aria-label="$t('refresh')"
-        :title="$t('refresh')"
-        :disabled="isUpdating"
-        :aria-busy="isUpdating"
         @click="updateRuleProviderClickHandler"
       >
-        <ArrowPathIcon
-          class="h-3.5 w-3.5 opacity-60"
-          aria-hidden="true"
-        />
+        <ArrowPathIcon class="h-3.5 w-3.5 opacity-60" />
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { isRequestCanceled, updateRuleProviderAPI } from '@/api'
+import { updateRuleProviderAPI } from '@/assembly/rules'
 import HighlightText from '@/components/common/HighlightText.vue'
 import { useBounceOnVisible } from '@/composables/bouncein'
 import { fromNow } from '@/helper/utils'
-import { fetchRules, rulesFilter } from '@/store/rules'
+import { fetchRules, rulesFilter } from '@/assembly/rules'
 import type { RuleProvider } from '@/types'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { twMerge } from 'tailwind-merge'
-import { onBeforeUnmount, ref } from 'vue'
+import { ref } from 'vue'
 const isUpdating = ref(false)
 const props = defineProps<{
   ruleProvider: RuleProvider
   index: number
 }>()
-let updateRuleProviderController: AbortController | undefined
-let updateRuleProviderSeq = 0
-
-const isCurrentUpdate = (controller: AbortController, seq: number) => {
-  return updateRuleProviderController === controller && updateRuleProviderSeq === seq
-}
 
 const updateRuleProviderClickHandler = async () => {
   if (isUpdating.value) return
 
-  updateRuleProviderController?.abort()
-  const controller = new AbortController()
-  const seq = ++updateRuleProviderSeq
-  updateRuleProviderController = controller
   isUpdating.value = true
-  try {
-    await updateRuleProviderAPI(props.ruleProvider.name, controller.signal)
-    if (isCurrentUpdate(controller, seq)) await fetchRules()
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    // Request interceptor surfaces API failures; keep this click handler settled.
-  } finally {
-    if (isCurrentUpdate(controller, seq)) {
-      isUpdating.value = false
-      updateRuleProviderController = undefined
-    }
-  }
+  await updateRuleProviderAPI(props.ruleProvider.name)
+  fetchRules()
+  isUpdating.value = false
 }
 
 useBounceOnVisible()
-
-onBeforeUnmount(() => {
-  updateRuleProviderController?.abort()
-  updateRuleProviderSeq += 1
-  updateRuleProviderController = undefined
-})
 </script>

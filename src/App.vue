@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import SkipLink from '@/accessibility/SkipLink.vue'
 import { computed, onMounted, ref, type Ref, watch } from 'vue'
 import { RouterView } from 'vue-router'
-import { glassStyleVariables, useDocumentGlassVariables } from './composables/glass'
 import { useKeyboard } from './composables/keyboard'
 import { EMOJIS, FONTS } from './constant'
 import {
@@ -14,7 +12,14 @@ import {
 import { backgroundImage } from './helper/indexeddb'
 import { initNotification } from './helper/notification'
 import { getBackendFromUrl, isPreferredDark } from './helper/utils'
-import { disablePullToRefresh, emoji, font, theme, lowPowerMode } from './store/settings'
+import {
+  blurIntensity,
+  dashboardTransparent,
+  disablePullToRefresh,
+  emoji,
+  font,
+  theme,
+} from './store/settings'
 import { activeUuid, backendList } from './store/setup'
 import type { Backend } from './types'
 
@@ -127,7 +132,7 @@ watch(
   },
 )
 
-const isSameBackend = (b1: Omit<Backend, 'uuid'>, b2: Omit<Backend, 'uuid'>) => {
+const isSameBackend = (b1: Omit<Backend, 'uuid' | 'type'>, b2: Omit<Backend, 'uuid' | 'type'>) => {
   return (
     b1.host === b2.host &&
     b1.port === b2.port &&
@@ -179,7 +184,14 @@ onMounted(async () => {
   )
 })
 
-useDocumentGlassVariables()
+const blurClass = computed(() => {
+  if (!backgroundImage.value || blurIntensity.value === 0) {
+    return ''
+  }
+
+  return `blur-intensity-${blurIntensity.value}`
+})
+
 useKeyboard()
 </script>
 
@@ -188,28 +200,18 @@ useKeyboard()
     ref="app"
     id="app-content"
     :class="[
-      'app-root bg-base-200 relative flex w-screen overflow-hidden',
+      'bg-base-100 flex w-screen overflow-hidden',
       fontClassName,
-      backgroundImage && 'custom-background',
-      lowPowerMode && 'low-power-mode',
-      'blur-intensity',
+      backgroundImage &&
+        `custom-background-${dashboardTransparent} custom-background bg-cover bg-center`,
+      blurClass,
     ]"
-    :style="[glassStyleVariables, backgroundImage]"
+    :style="[backgroundImage, { height: 'var(--app-height, 100dvh)' }]"
   >
-    <SkipLink />
-    <main
-      id="main-content"
-      class="contents"
-    >
-      <RouterView />
-    </main>
-    <Teleport to="body">
-      <div
-        ref="toast"
-        role="status"
-        aria-live="polite"
-        class="toast-sm toast toast-end toast-top z-[100000] max-w-80 text-sm md:max-w-96 md:translate-y-8"
-      />
-    </Teleport>
+    <RouterView />
+    <div
+      ref="toast"
+      class="toast-sm toast toast-end toast-top z-[100000] max-w-80 text-sm md:max-w-96 md:translate-y-8"
+    />
   </div>
 </template>

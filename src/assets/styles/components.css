@@ -84,6 +84,7 @@ div {
 [data-theme='dark'] .dock,
 [data-theme='dark-monet'] .dock,
 [data-theme='dark-daisyui5'] .dock,
+[data-theme='dark-neutral'] .dock,
 [data-theme='black'] .dock,
 [data-theme='business'] .dock,
 [data-theme='night'] .dock,
@@ -118,6 +119,7 @@ div {
 [data-theme='dark'] .dock-active,
 [data-theme='dark-monet'] .dock-active,
 [data-theme='dark-daisyui5'] .dock-active,
+[data-theme='dark-neutral'] .dock-active,
 [data-theme='black'] .dock-active,
 [data-theme='business'] .dock-active,
 [data-theme='night'] .dock-active,
@@ -677,4 +679,13 @@ div {
     saturate(var(--glass-saturation, 180%)) !important;
   backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 20px)))
     saturate(var(--glass-saturation, 180%)) !important;
+}
+
+/* Dim hidden setting content in edit mode while keeping visibility controls interactive. */
+/* 编辑模式下：已隐藏的设置项整体置灰，仅保留 +/- 控制可交互 */
+.setting-item:has(> .vis-toggle[data-hidden='true']) > :not(.vis-toggle) {
+  @apply pointer-events-none opacity-40;
+}
+.settings-category--hidden > .settings-category-body {
+  @apply pointer-events-none opacity-40;
 }
