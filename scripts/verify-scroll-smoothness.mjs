@@ -56,6 +56,7 @@ const sourceFiles = {
   proxiesPage: join(sourceRoot, 'views', 'ProxiesPage.vue'),
   settingsPage: join(sourceRoot, 'views', 'SettingsPage.vue'),
   collapseCard: join(sourceRoot, 'components', 'common', 'CollapseCard.vue'),
+  segmentedControl: join(sourceRoot, 'components', 'common', 'SegmentedControl.vue'),
   virtualScroller: join(sourceRoot, 'components', 'common', 'VirtualScroller.vue'),
   proxyGroup: join(sourceRoot, 'components', 'proxies', 'ProxyGroup.vue'),
   proxyGroupForMobile: join(sourceRoot, 'components', 'proxies', 'ProxyGroupForMobile.vue'),
@@ -64,14 +65,12 @@ const sourceFiles = {
   proxiesByProvider: join(sourceRoot, 'components', 'proxies', 'ProxiesByProvider.vue'),
   proxiesCtrl: join(sourceRoot, 'components', 'controls', 'ProxiesCtrl.tsx'),
   proxyNodeGrid: join(sourceRoot, 'components', 'proxies', 'ProxyNodeGrid.vue'),
-  virtualProxyNodeGrid: join(sourceRoot, 'components', 'proxies', 'VirtualProxyNodeGrid.vue'),
   proxies: join(sourceRoot, 'composables', 'proxies.ts'),
   proxiesScroll: join(sourceRoot, 'composables', 'proxiesScroll.ts'),
   bouncein: join(sourceRoot, 'composables', 'bouncein.ts'),
   renderProxies: join(sourceRoot, 'composables', 'renderProxies.ts'),
   settingsComposable: join(sourceRoot, 'composables', 'settings.ts'),
   swipe: join(sourceRoot, 'composables', 'swipe.ts'),
-  proxiesStore: join(sourceRoot, 'store', 'proxies.ts'),
   connectionsStore: join(sourceRoot, 'store', 'connections.ts'),
   connectionCard: join(sourceRoot, 'components', 'connections', 'ConnectionCard.tsx'),
   connectionCardList: join(sourceRoot, 'components', 'connections', 'ConnectionCardList.vue'),
@@ -300,12 +299,280 @@ const assertIncludes = (value, pattern, message, details = {}) => {
   if (!matched) fail(message, details)
 }
 
+const assertCurrentSourceChecks = (sources) => {
+  assertIncludes(
+    sources.componentsCss,
+    '.smooth-scroll-container',
+    'smooth-scroll-container rule is missing',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    '-webkit-overflow-scrolling: touch',
+    'smooth scroll container is missing iOS momentum scrolling',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    'overscroll-behavior: contain',
+    'smooth scroll container is missing overscroll containment',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    'touch-action: pan-y',
+    'smooth scroll container is missing vertical touch-action',
+  )
+
+  for (const [key, source] of Object.entries({
+    homePage: sources.homePage,
+    collapseCard: sources.collapseCard,
+    virtualScroller: sources.virtualScroller,
+  })) {
+    assertIncludes(source, 'smooth-scroll-container', `${key} does not use smooth-scroll-container`)
+  }
+
+  assertIncludes(
+    sources.proxiesPage,
+    'scrollPaddingBottom',
+    'Proxies page no longer keeps bottom scroll padding for dock avoidance',
+  )
+  assertIncludes(
+    sources.proxiesPage,
+    "useSessionStorage('cache/proxies-scroll-status'",
+    'Proxies page no longer persists per-tab scroll status',
+  )
+  assertIncludes(
+    sources.proxiesPage,
+    'requestAnimationFrame(saveScrollStatus)',
+    'Proxies page no longer throttles scroll-state writes with requestAnimationFrame',
+  )
+  assertIncludes(
+    sources.proxiesPage,
+    'cancelAnimationFrame(restoreScrollFrame)',
+    'Proxies page no longer cancels stale scroll restore frames',
+  )
+  assertIncludes(
+    sources.proxiesPage,
+    'restoreScrollSeq',
+    'Proxies page no longer guards scroll restore against stale tab switches',
+  )
+  assertIncludes(
+    sources.proxiesPage,
+    'const twoColumnRenderPageItems = computed(() => {',
+    'Proxies page no longer caches two-column render items',
+  )
+  assertIncludes(
+    sources.proxiesPage,
+    'v-for="name in twoColumnRenderPageItems[idx]"',
+    'Proxies page template no longer uses cached two-column render items',
+  )
+
+  assertIncludes(
+    sources.proxies,
+    'const limitInitialRender = (names: string[]) => {',
+    'Proxies render list no longer limits initial page work before mount',
+  )
+  assertIncludes(
+    sources.proxies,
+    'return names.slice(0, 16)',
+    'Proxies render list no longer limits the pre-mounted initial list size',
+  )
+  assertIncludes(
+    sources.proxies,
+    'export const disableProxiesPageScroll = ref(false)',
+    'Proxies page no longer exposes the 3.12 page-scroll disable flag',
+  )
+  assertIncludes(
+    sources.proxyGroupForMobile,
+    'disableProxiesPageScroll.value = modalMode.value',
+    'Mobile proxy modal no longer updates page scroll lock from modal state',
+  )
+  assertIncludes(
+    sources.proxyGroupForMobile,
+    'disableProxiesPageScroll.value = false',
+    'Mobile proxy modal no longer releases page scroll lock on teardown',
+  )
+
+  assertIncludes(
+    sources.proxiesScroll,
+    'const SCROLL_STABLE_PROXY_LIMIT = 200',
+    'Proxy lazy-render calculation no longer keeps small lists height-stable',
+  )
+  assertIncludes(
+    sources.proxiesScroll,
+    'const setMaxProxies = (nextMaxProxies: number) => {',
+    'Proxy lazy-render calculation no longer uses a guarded maxProxies setter',
+  )
+  assertIncludes(
+    sources.proxiesScroll,
+    'if (nextMaxProxies === maxProxies.value) return',
+    'Proxy lazy-render calculation no longer skips no-op maxProxies writes',
+  )
+  assertIncludes(
+    sources.proxiesScroll,
+    'useInfiniteScroll(',
+    'Proxy lazy-render calculation no longer attaches infinite scroll loading',
+  )
+  assertIncludes(
+    sources.proxiesScroll,
+    'canLoadMore: () => {',
+    'Proxy lazy-render calculation no longer guards infinite scroll loading',
+  )
+  assertIncludes(
+    sources.proxiesContent,
+    'useCalculateMaxProxies(',
+    'Flat Proxies content no longer uses the 3.12 max-proxy lazy render calculation',
+  )
+  assertIncludes(
+    sources.proxiesContent,
+    'props.renderProxies.slice(0, maxProxies.value)',
+    'Flat Proxies content no longer slices visible proxies from maxProxies',
+  )
+  assertIncludes(
+    sources.proxiesByProvider,
+    'useCalculateMaxProxies(props.renderProxies.length, activeIndex)',
+    'Provider-grouped Proxies no longer uses the 3.12 max-proxy lazy render calculation',
+  )
+  assertIncludes(
+    sources.proxiesByProvider,
+    'const truncatedProxies = computed(() => {',
+    'Provider-grouped Proxies no longer truncates rendered provider sections',
+  )
+  assertIncludes(
+    sources.proxyNodeGrid,
+    "nestedScrollSurface ? 'gap-1' : 'gap-2'",
+    'ProxyNodeGrid no longer tightens grid gaps inside nested scroll',
+  )
+  assertIncludes(
+    sources.proxyNodeGrid,
+    "{ contain: 'layout style paint' }",
+    'ProxyNodeGrid no longer isolates nested-scroll grid layout and paint work',
+  )
+
+  assertIncludes(
+    sources.homePage,
+    ':aria-hidden="dockHidden ? \'true\' : undefined"',
+    'Mobile dock no longer leaves hidden expanded state out of aria-hidden',
+  )
+  assertIncludes(
+    sources.homePage,
+    ':inert="dockHidden ? true : undefined"',
+    'Mobile dock no longer removes hidden expanded state from sequential focus',
+  )
+  if (sources.homePage.includes('<Teleport') && sources.homePage.includes('dock-shell')) {
+    fail('Mobile dock reintroduced body-level teleportation outside the app content layer')
+  }
+  if (sources.homePage.includes('dockStyle') || sources.homePage.includes("bottom: 'calc(")) {
+    fail('Mobile dock reintroduced an inline bottom override')
+  }
+  assertIncludes(
+    sources.componentsCss,
+    '.dock-shell::before',
+    'Mobile dock shell no longer suppresses pseudo-element paint',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    '.dock::before',
+    'Mobile dock no longer suppresses dock pseudo-element paint',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    'height: 52px !important;',
+    'Mobile dock no longer pins the pill to a fixed 52px height',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    'max-height: 52px !important;',
+    'Mobile dock no longer prevents a second full-width dock height layer',
+  )
+
+  assertIncludes(
+    sources.segmentedControl,
+    'role="tablist"',
+    'SegmentedControl no longer exposes a tablist role for proxy tabs',
+  )
+  assertIncludes(
+    sources.segmentedControl,
+    'role="tab"',
+    'SegmentedControl no longer exposes tab roles for proxy tabs',
+  )
+  assertIncludes(
+    sources.proxiesCtrl,
+    'count,',
+    'Proxies tab controls no longer pass counts into the segmented control',
+  )
+  assertIncludes(
+    sources.folderItem,
+    ':aria-label="accessibleLabel"',
+    'Proxy folder tabs no longer expose count-separated accessible names',
+  )
+  assertIncludes(
+    sources.folderTopBar,
+    ':aria-label="$t(\'folder_manage\')"',
+    'Proxy folder manager button no longer exposes an explicit accessible name',
+  )
+  assertIncludes(
+    sources.folderTopBar,
+    'proxy-folder-pillbar__scroller',
+    'Proxy folder top bar uses the modern horizontal pill scroller',
+  )
+  assertIncludes(
+    sources.folderItem,
+    'proxy-folder-pill',
+    'Proxy folder items use the shared pill style',
+  )
+  assertIncludes(
+    sources.componentsCss,
+    /\.proxy-folder-pill,\s*[\s\S]*?\.proxy-folder-manage\s*{[\s\S]*?flex:\s*0 0 auto;/,
+    'Proxy folder pills and manage button do not shrink in the horizontal scroller',
+  )
+
+  if (
+    [sources.proxyGroup, sources.proxyGroupForMobile, sources.proxiesContent].some((source) =>
+      source.includes('VirtualProxyNodeGrid'),
+    )
+  ) {
+    fail('Proxies rendering still references the removed VirtualProxyNodeGrid component')
+  }
+  if (sources.proxiesPage.includes('filterContent(renderPageItems, idx)')) {
+    fail('Proxies page still filters the render list from the template for each column')
+  }
+  if (/route-enter-left|route-enter-right|route-enter-fade/.test(sources.motionCss)) {
+    fail('Route enter slide/fade animation classes are still present')
+  }
+  if (/shouldAnimateSwipe|isTransitionLocked|transitionLockTimer|DRAG_FOLLOW_RATIO/.test(sources.swipe)) {
+    fail('Swipe still carries route drag animation or transition-lock state')
+  }
+
+  return {
+    smoothScrollContainerRule: true,
+    smoothScrollSurfaces: ['HomePage', 'CollapseCard', 'VirtualScroller'],
+    proxiesBottomScrollPadding: true,
+    proxiesScrollStateRafThrottled: true,
+    proxiesScrollRestoreCancelable: true,
+    proxiesInitialRenderLimited: true,
+    proxiesTwoColumnItemsCached: true,
+    proxyLazyRenderEnabled: true,
+    proxyLazyRenderSkipsNoopMaxWrites: true,
+    proxyNestedScrollContainment: true,
+    mobileProxyModalScrollLock: true,
+    mobileDockFixedPillLayer: true,
+    proxyFolderPillbarModernStyle: true,
+    proxyFolderPillsDoNotShrink: true,
+    removedVirtualProxyNodeGridReferences: true,
+    scrollAnimationsRemoved: true,
+    swipeDragAnimationRemoved: true,
+  }
+}
+
 const assertSourceChecks = async () => {
   const sources = Object.fromEntries(
     await Promise.all(
       Object.entries(sourceFiles).map(async ([key, file]) => [key, await readText(file)]),
     ),
   )
+
+  if (process.env.ZASHBOARD_SCROLL_VERIFY_SOURCE_MODE !== 'legacy') {
+    return assertCurrentSourceChecks(sources)
+  }
 
   assertIncludes(
     sources.componentsCss,
