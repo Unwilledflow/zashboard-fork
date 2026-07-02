@@ -1,17 +1,17 @@
-import { isSingBox } from '@/api'
-import { GLOBAL, PROXY_TAB_TYPE } from '@/constant'
-import { isHiddenGroup } from '@/helper'
-import { configs } from '@/store/config'
+import { configs } from '@/assembly/config'
 import {
   getProxyGroupChains,
   proxiesTabShow,
   proxyGroupList,
   proxyMap,
   proxyProviederList,
-} from '@/store/proxies'
+} from '@/assembly/proxies'
+import { isSingBoxCore } from '@/assembly/version'
+import { GLOBAL, PROXY_TAB_TYPE } from '@/constant'
+import { isHiddenGroup } from '@/helper'
 import { groupsInActiveFolder, isProxyFolderModeActive } from '@/store/proxyFolders'
 import { customGlobalNode, displayGlobalByMode, manageHiddenGroup } from '@/store/settings'
-import { isEmpty } from 'lodash-es'
+import { isEmpty } from 'lodash'
 import { computed, ref } from 'vue'
 import {
   isProxyNodeSearchMode,
@@ -45,7 +45,9 @@ const getRenderProxyGroups = () => {
   if (displayGlobalByMode.value) {
     if (configs.value?.mode.toUpperCase() === GLOBAL) {
       const globalName =
-        isSingBox.value && proxyMap.value[customGlobalNode.value] ? customGlobalNode.value : GLOBAL
+        isSingBoxCore.value && proxyMap.value[customGlobalNode.value]
+          ? customGlobalNode.value
+          : GLOBAL
 
       return filterProxyGroups(getProxyGroupChains(globalName), false)
     }
@@ -53,7 +55,9 @@ const getRenderProxyGroups = () => {
     return filterProxyGroups(proxyGroupList.value)
   }
 
-  return filterProxyGroups([...proxyGroupList.value, GLOBAL])
+  // sing-box native 没有 GLOBAL 组,仅在其确实存在时才追加,避免渲染空组崩溃。
+  const globalGroups = proxyMap.value[GLOBAL] ? [GLOBAL] : []
+  return filterProxyGroups([...proxyGroupList.value, ...globalGroups])
 }
 
 const getRenderProxyProviders = () => {
@@ -79,34 +83,13 @@ const limitInitialRender = (names: string[]) => {
 }
 
 export const disableProxiesPageScroll = ref(false)
-const proxiesPageScrollLockTokens = new Set<symbol>()
-
-const syncProxiesPageScrollLock = () => {
-  disableProxiesPageScroll.value = proxiesPageScrollLockTokens.size > 0
-}
-
-export const lockProxiesPageScroll = () => {
-  const token = Symbol('proxies-page-scroll-lock')
-  proxiesPageScrollLockTokens.add(token)
-  syncProxiesPageScrollLock()
-
-  return token
-}
-
-export const unlockProxiesPageScroll = (token: symbol | undefined) => {
-  if (token === undefined) return
-
-  proxiesPageScrollLockTokens.delete(token)
-  syncProxiesPageScrollLock()
-}
-
 export const isProxiesPageMounted = ref(false)
 
-const renderProxyGroups = computed(() => {
+export const renderProxyGroups = computed(() => {
   return limitInitialRender(getRenderProxyGroups())
 })
 
-const renderProxyProviders = computed(() => {
+export const renderProxyProviders = computed(() => {
   return limitInitialRender(getRenderProxyProviders())
 })
 

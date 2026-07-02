@@ -1,33 +1,32 @@
-import { fetchMemoryAPI, fetchTrafficAPI } from '@/api'
-import { ref, shallowRef, watch } from 'vue'
+import { fetchMemoryAPI, fetchTrafficAPI } from '@/assembly/overview'
+import { ref, watch } from 'vue'
 import { activeConnections } from './connections'
-import { activeBackend } from './setup'
 
 export const timeSaved = 60
 const initValue = new Array(timeSaved).fill(0).map((v, i) => ({ name: i, value: v }))
 
 export const memory = ref<number>(0)
-// shallowRef: every WS tick we push then immediately reassign via slice(),
-// so per-item Proxy wrapping would cost 60×4 = 240 reactive wrappers per second
-// for sparkline data we only ever read in bulk. The reassignment alone is
-// enough to trigger downstream computeds/charts.
-export const memoryHistory = shallowRef([...initValue])
-export const connectionsHistory = shallowRef([...initValue])
+export const goroutines = ref<number>(0)
+export const memoryHistory = ref([...initValue])
+export const connectionsHistory = ref([...initValue])
 
 export const downloadSpeed = ref<number>(0)
 export const uploadSpeed = ref<number>(0)
-export const downloadSpeedHistory = shallowRef([...initValue])
-export const uploadSpeedHistory = shallowRef([...initValue])
+export const downloadSpeedHistory = ref([...initValue])
+export const uploadSpeedHistory = ref([...initValue])
 
-let cancel: (() => void) | undefined
+let cancel: () => void
 
-const connectOverviewStreams = () => {
-  if (!activeBackend.value) return
-
+export const initSatistic = () => {
   cancel?.()
+
+  downloadSpeedHistory.value = [...initValue]
+  uploadSpeedHistory.value = [...initValue]
+  memoryHistory.value = [...initValue]
 
   const { data: memoryWsData, close: memoryWsClose } = fetchMemoryAPI<{
     inuse: number
+    goroutines?: number
   }>()
   const unwatchMemory = watch(
     () => memoryWsData.value,
@@ -40,6 +39,7 @@ const connectOverviewStreams = () => {
       }
 
       memory.value = data.inuse
+      goroutines.value = data.goroutines ?? 0
       memoryHistory.value.push({
         value: data.inuse,
         name: timestamp,
@@ -87,26 +87,5 @@ const connectOverviewStreams = () => {
     trafficWsClose()
     unwatchMemory()
     unwatchTraffic()
-    cancel = undefined
   }
-}
-
-export const pauseSatistic = () => {
-  cancel?.()
-}
-
-export const resumeSatistic = () => {
-  if (cancel) return
-  connectOverviewStreams()
-}
-
-export const initSatistic = () => {
-  pauseSatistic()
-
-  downloadSpeedHistory.value = [...initValue]
-  uploadSpeedHistory.value = [...initValue]
-  memoryHistory.value = [...initValue]
-  connectionsHistory.value = [...initValue]
-
-  connectOverviewStreams()
 }

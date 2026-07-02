@@ -6,7 +6,6 @@
     >
       <TextInput
         v-model="form.name"
-        class="join-item flex-1"
         placeholder="Domain Name"
         :clearable="true"
         :menus="dnsQueryNameHistory"
@@ -15,20 +14,14 @@
       />
       <TextInput
         v-model="form.type"
-        class="join-item w-28"
+        class="w-28"
         placeholder="Type"
         :menus="['A', 'AAAA', 'HTTPS']"
       />
       <button
         type="submit"
         class="btn join-item btn-sm"
-        :disabled="isQuerying || !form.name.trim()"
-        :aria-busy="isQuerying"
       >
-        <span
-          v-if="isQuerying"
-          class="loading loading-spinner loading-sm"
-        ></span>
         {{ $t('DNSQuery') }}
       </button>
     </form>
@@ -85,12 +78,12 @@
 </template>
 
 <script lang="ts" setup>
-import { isRequestCanceled, queryDNSAPI } from '@/api'
+import { queryDNSAPI } from '@/assembly/config'
 import { getIPInfo, type IPInfo } from '@/api/geoip'
 import type { DNSQuery } from '@/types'
 import { MapPinIcon, ServerIcon } from '@heroicons/vue/24/outline'
 import { useStorage } from '@vueuse/core'
-import { onUnmounted, reactive, ref } from 'vue'
+import { reactive, ref } from 'vue'
 import TextInput from '../../common/TextInput.vue'
 
 const DNS_TYPE_LABELS: Record<number, string> = {
@@ -107,10 +100,6 @@ const form = reactive({
 const details = ref<IPInfo | null>(null)
 const resultList = ref<DNSQuery['Answer']>([])
 const dnsQueryNameHistory = useStorage<string[]>('cache/dns-query-name-history', [])
-const isQuerying = ref(false)
-let querySequence = 0
-let queryAbortController: AbortController | undefined
-
 const getDnsTypeLabel = (type: number) => DNS_TYPE_LABELS[type] ?? `TYPE ${type}`
 const updateDnsQueryNameHistory = (history: string[]) => {
   dnsQueryNameHistory.value = history
@@ -130,63 +119,18 @@ const saveQueryName = (name: string) => {
 }
 
 const query = async () => {
-  const queryName = form.name.trim()
+  saveQueryName(form.name)
 
-  if (!queryName) return
+  const { data } = await queryDNSAPI(form)
 
-  const sequence = ++querySequence
-  const controller = new AbortController()
-  const queryForm = {
-    name: queryName,
-    type: form.type.trim() || 'A',
-  }
+  resultList.value = data.Answer
 
-  queryAbortController?.abort()
-  queryAbortController = controller
-  isQuerying.value = true
-  details.value = null
-  saveQueryName(queryName)
+  const ipAnswer = resultList.value?.find(({ type }) => type === 1 || type === 28)
 
-  try {
-    const { data } = await queryDNSAPI(queryForm, controller.signal)
-
-    if (sequence !== querySequence) return
-
-    resultList.value = data.Answer ?? []
-
-    const ipAnswer = resultList.value.find(({ type }) => type === 1 || type === 28)
-
-    if (!ipAnswer) return
-
-    try {
-      const ipInfo = await getIPInfo(ipAnswer.data, controller.signal)
-
-      if (sequence === querySequence) {
-        details.value = ipInfo
-      }
-    } catch {
-      if (sequence === querySequence) {
-        details.value = null
-      }
-    }
-  } catch (error) {
-    if (!isRequestCanceled(error) && sequence === querySequence) {
-      resultList.value = []
-      details.value = null
-    }
-  } finally {
-    if (queryAbortController === controller) {
-      queryAbortController = undefined
-    }
-    if (sequence === querySequence) {
-      isQuerying.value = false
-    }
+  if (ipAnswer) {
+    details.value = await getIPInfo(ipAnswer.data)
+  } else {
+    details.value = null
   }
 }
-
-onUnmounted(() => {
-  querySequence++
-  queryAbortController?.abort()
-  queryAbortController = undefined
-})
 </script>

@@ -6,13 +6,10 @@
     />
     <span
       class="border-b-primary/30 border-t-primary/60 border-l-info/30 border-r-info/60 text-base-content/10 bg-base-100/70 hidden"
-      style="outline-color: var(--color-base-content)"
       ref="colorRef"
     />
     <button
-      type="button"
       class="btn btn-ghost btn-xs absolute right-1 bottom-0"
-      :aria-label="isPaused ? t('resumeStream') : t('pauseStream')"
       @click="isPaused = !isPaused"
     >
       <component
@@ -24,15 +21,16 @@
 </template>
 
 <script setup lang="ts">
-import { useEChart } from '@/composables/echarts'
-import { font, lowPowerMode, theme } from '@/store/settings'
+import { isMiddleScreen } from '@/helper/utils'
+import { font, theme } from '@/store/settings'
 import { PauseCircleIcon, PlayCircleIcon } from '@heroicons/vue/24/outline'
+import { useElementSize } from '@vueuse/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { onMounted, reactive, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { debounce } from 'lodash'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
@@ -43,13 +41,10 @@ const props = defineProps<{
   min: number
 }>()
 
-const colorRef = ref<HTMLElement | null>(null)
-const chart = ref<HTMLElement | null>(null)
+const colorRef = ref()
+const chart = ref()
 const isPaused = ref(false)
-const { t } = useI18n()
-// Reactive: theme switches mutate this map and we want every downstream
-// `computed` (options) to recompute automatically.
-const colorSet = reactive({
+const colorSet = {
   primary30: '',
   primary60: '',
   info30: '',
@@ -57,15 +52,14 @@ const colorSet = reactive({
   baseContent10: '',
   baseContent: '',
   base70: '',
-})
+}
 
-const fontFamily = ref('')
+let fontFamily = ''
 
 const updateColorSet = () => {
-  if (!colorRef.value) return
   const colorStyle = getComputedStyle(colorRef.value)
 
-  colorSet.baseContent = colorStyle.outlineColor
+  colorSet.baseContent = colorStyle.getPropertyValue('--color-base-content').trim()
   colorSet.base70 = colorStyle.backgroundColor
   colorSet.baseContent10 = colorStyle.color
   colorSet.primary30 = colorStyle.borderTopColor
@@ -74,21 +68,19 @@ const updateColorSet = () => {
   colorSet.info60 = colorStyle.borderRightColor
 }
 const updateFontFamily = () => {
-  if (!colorRef.value) return
   const baseColorStyle = getComputedStyle(colorRef.value)
 
-  fontFamily.value = baseColorStyle.fontFamily
+  fontFamily = baseColorStyle.fontFamily
 }
 
-const chartOptions = () => {
+const options = computed(() => {
   return {
-    animation: false,
     legend: {
       bottom: 0,
       data: props.data.map((item) => item.name),
       textStyle: {
         color: colorSet.baseContent,
-        fontFamily: fontFamily.value,
+        fontFamily,
         fontSize: 10,
       },
     },
@@ -108,7 +100,7 @@ const chartOptions = () => {
       padding: [0, 3],
       textStyle: {
         color: colorSet.baseContent,
-        fontFamily: fontFamily.value,
+        fontFamily,
         fontSize: 11,
       },
       formatter: props.toolTipFormatter,
@@ -139,7 +131,7 @@ const chartOptions = () => {
         padding: [0, 0, 0, -35],
         formatter: props.labelFormatter,
         color: colorSet.baseContent,
-        fontFamily: fontFamily.value,
+        fontFamily,
         fontSize: 10,
       },
     },
@@ -175,49 +167,54 @@ const chartOptions = () => {
       }
     }),
   }
-}
-
-const { chartInstance } = useEChart(chart, (element) =>
-  echarts.init(element, undefined, { renderer: 'canvas', useDirtyRect: true }),
-)
-
-const setChartOptions = () => {
-  chartInstance.value?.setOption(chartOptions(), { notMerge: false, lazyUpdate: true })
-}
-
-const setSeriesData = () => {
-  if (isPaused.value || lowPowerMode.value) return
-  chartInstance.value?.setOption(
-    {
-      series: props.data.map((item) => ({ data: item.data })),
-    },
-    { notMerge: false, lazyUpdate: true },
-  )
-}
-
-const dataShape = () => props.data.map((item) => item.name).join('\u0000')
-
-watch(theme, () => {
-  updateColorSet()
-  setChartOptions()
 })
-watch(font, () => {
-  updateFontFamily()
-  setChartOptions()
-})
-watch(() => props.data, setSeriesData)
-watch(dataShape, setChartOptions)
-watch(isPaused, (paused) => {
-  if (!paused) setChartOptions()
-})
-watch(lowPowerMode, (enabled) => {
-  if (enabled) return
-  setChartOptions()
-})
+
+let myChart: echarts.ECharts | null = null
+let touchEndHandler: ((e: TouchEvent) => void) | null = null
 
 onMounted(() => {
   updateColorSet()
   updateFontFamily()
-  setChartOptions()
+
+  watch(theme, updateColorSet)
+  watch(font, updateFontFamily)
+
+  myChart = echarts.init(chart.value)
+
+  myChart.setOption(options.value)
+
+  watch(options, () => {
+    if (isPaused.value) {
+      return
+    }
+    myChart?.setOption(options.value)
+  })
+
+  const { width } = useElementSize(chart)
+  const resize = debounce(() => {
+    myChart?.resize()
+  }, 100)
+
+  watch(width, resize)
+
+  // 移动端：松手后自动隐藏 tooltip
+  if (isMiddleScreen.value && chart.value) {
+    touchEndHandler = () => {
+      if (myChart) {
+        myChart.dispatchAction({ type: 'hideTip' })
+      }
+    }
+    chart.value.addEventListener('touchend', touchEndHandler)
+  }
+})
+
+onUnmounted(() => {
+  if (chart.value && touchEndHandler) {
+    chart.value.removeEventListener('touchend', touchEndHandler)
+  }
+  if (myChart) {
+    myChart.dispose()
+    myChart = null
+  }
 })
 </script>

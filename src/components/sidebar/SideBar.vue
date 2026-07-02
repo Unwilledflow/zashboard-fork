@@ -1,41 +1,50 @@
 <template>
-  <nav
+  <div
     ref="sidebarRef"
-    :aria-label="$t('mainNavigation')"
-    class="sidebar border-base-content/10 bg-base-200/80 text-base-content scrollbar-hidden h-full overflow-x-hidden border-r p-2 shadow-sm backdrop-blur-xl transition-[width,padding] duration-320 ease-[cubic-bezier(0.32,0.72,0,1)]"
+    class="sidebar border-base-300/30 bg-base-200 text-base-content scrollbar-hidden h-full overflow-x-hidden border-r p-2 transition-[width,padding] duration-320 ease-[cubic-bezier(0.34,0.1,0.2,1)]"
     :class="isSidebarCollapsed ? 'w-18 px-0' : 'w-64'"
     @transitionend="handleTransitionEnd"
   >
     <div :class="twMerge('flex h-full flex-col gap-2', isSidebarCollapsed ? 'w-18 px-0' : 'w-60')">
-      <ul
-        class="menu w-full flex-1"
-        role="list"
+      <div
+        ref="navRef"
+        class="relative flex-1"
       >
-        <li
-          v-for="r in renderRoutes"
-          :key="r"
-          @mouseenter="(e) => mouseenterHandler(e, r)"
+        <div
+          aria-hidden="true"
+          class="sidebar-tab-indicator bg-neutral pointer-events-none absolute"
+          :class="{ 'sidebar-tab-indicator-ready': indicatorReady }"
+          :style="indicatorStyle"
+        />
+        <ul
+          ref="menuRef"
+          class="sidebar-route-menu menu h-full w-full"
         >
-          <button
-            :class="[
-              r === route.name ? 'menu-active' : '',
-              isSidebarCollapsed && 'justify-center',
-              'my-0.5 w-full rounded-2xl py-2 font-medium transition-[background-color,color,transform] duration-200 active:scale-95',
-            ]"
-            :aria-current="r === route.name ? 'page' : undefined"
-            @click.passive="() => navigateRoute(r)"
+          <li
+            v-for="r in renderRoutes"
+            :key="r"
+            :data-sidebar-route="r"
+            @mouseenter="(e) => mouseenterHandler(e, r)"
           >
-            <component
-              :is="ROUTE_ICON_MAP[r]"
-              class="h-5 w-5"
-              aria-hidden="true"
-            />
-            <template v-if="!isSidebarCollapsed">
-              {{ $t(r) }}
-            </template>
-          </button>
-        </li>
-      </ul>
+            <a
+              :class="[
+                r === route.name ? 'sidebar-tab-active' : 'hover:bg-base-300!',
+                isSidebarCollapsed && 'justify-center',
+                'relative z-10 py-2',
+              ]"
+              @click.passive="() => router.push({ name: r })"
+            >
+              <component
+                :is="ROUTE_ICON_MAP[r]"
+                class="h-5 w-5"
+              />
+              <template v-if="!isSidebarCollapsed">
+                {{ $t(r) }}
+              </template>
+            </a>
+          </li>
+        </ul>
+      </div>
       <template v-if="isSidebarCollapsed">
         <VerticalInfos v-if="showStatisticsWhenSidebarCollapsed">
           <SidebarButtons vertical />
@@ -50,7 +59,7 @@
         <CommonSidebar class="base-container" />
       </template>
     </div>
-  </nav>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -60,8 +69,9 @@ import { renderRoutes } from '@/helper'
 import { useTooltip } from '@/helper/tooltip'
 import router from '@/router'
 import { isSidebarCollapsed, showStatisticsWhenSidebarCollapsed } from '@/store/settings'
+import { useResizeObserver } from '@vueuse/core'
 import { twMerge } from 'tailwind-merge'
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import OverviewCarousel from './OverviewCarousel.vue'
@@ -73,6 +83,15 @@ const emit = defineEmits<{
 }>()
 
 const sidebarRef = ref<HTMLDivElement>()
+const navRef = ref<HTMLDivElement>()
+const menuRef = ref<HTMLUListElement>()
+const indicatorReady = ref(false)
+const indicatorStyle = ref({
+  height: '0px',
+  opacity: '0',
+  transform: 'translate3d(0, 0, 0)',
+  width: '0px',
+})
 const { showTip } = useTooltip()
 const { t } = useI18n()
 
@@ -85,13 +104,44 @@ const mouseenterHandler = (e: MouseEvent, r: string) => {
 
 const route = useRoute()
 
-const navigateRoute = (name: string) => {
-  if (route.name === name) return
-  void router.push({ name })
+const syncTabIndicator = () => {
+  const nav = navRef.value
+  const menu = menuRef.value
+  if (!nav || !menu || typeof route.name !== 'string') return
+
+  const activeTab = menu.querySelector<HTMLElement>(
+    `[data-sidebar-route="${CSS.escape(route.name)}"] > a`,
+  )
+  if (!activeTab) return
+
+  const navRect = nav.getBoundingClientRect()
+  const activeTabRect = activeTab.getBoundingClientRect()
+
+  indicatorStyle.value = {
+    height: `${activeTabRect.height}px`,
+    opacity: '1',
+    transform: `translate3d(${activeTabRect.left - navRect.left}px, ${activeTabRect.top - navRect.top}px, 0)`,
+    width: `${activeTabRect.width}px`,
+  }
 }
+
+watch(
+  [() => route.name, isSidebarCollapsed],
+  async () => {
+    await nextTick()
+    syncTabIndicator()
+    requestAnimationFrame(() => {
+      indicatorReady.value = true
+    })
+  },
+  { immediate: true },
+)
+
+useResizeObserver(menuRef, syncTabIndicator)
 
 const handleTransitionEnd = (e: TransitionEvent) => {
   if (e.target !== sidebarRef.value || e.propertyName !== 'width') return
+  syncTabIndicator()
   emit('transitionend')
 }
 </script>

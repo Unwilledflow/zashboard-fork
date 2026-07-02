@@ -1,12 +1,17 @@
+import { capabilities } from '@/assembly/backend'
 import { ROUTE_NAME } from '@/constant'
 import { renderRoutes } from '@/helper'
 import { i18n } from '@/i18n'
 import { language } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
-// HomePage is the shell (sidebar + dock) for every child route, so it must
-// remain part of the initial bundle. Every page underneath ships in its own
-// async chunk to keep the main-route payload small.
+import ConnectionsPage from '@/views/ConnectionsPage.vue'
 import HomePage from '@/views/HomePage.vue'
+import LogsPage from '@/views/LogsPage.vue'
+import OverviewPage from '@/views/OverviewPage.vue'
+import ProxiesPage from '@/views/ProxiesPage.vue'
+import RulesPage from '@/views/RulesPage.vue'
+import SettingsPage from '@/views/SettingsPage.vue'
+import SetupPage from '@/views/SetupPage.vue'
 import { useTitle } from '@vueuse/core'
 import { watch } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
@@ -15,34 +20,45 @@ const childrenRouter = [
   {
     path: 'proxies',
     name: ROUTE_NAME.proxies,
-    component: () => import('@/views/ProxiesPage.vue'),
+    component: ProxiesPage,
   },
   {
     path: 'overview',
     name: ROUTE_NAME.overview,
-    component: () => import('@/views/OverviewPage.vue'),
+    component: OverviewPage,
   },
   {
     path: 'connections',
     name: ROUTE_NAME.connections,
-    component: () => import('@/views/ConnectionsPage.vue'),
+    component: ConnectionsPage,
   },
   {
     path: 'logs',
     name: ROUTE_NAME.logs,
-    component: () => import('@/views/LogsPage.vue'),
+    component: LogsPage,
   },
   {
     path: 'rules',
     name: ROUTE_NAME.rules,
-    component: () => import('@/views/RulesPage.vue'),
+    component: RulesPage,
+  },
+  {
+    path: 'tools',
+    name: ROUTE_NAME.tools,
+    component: () => import('@/views/ToolsPage.vue'),
   },
   {
     path: 'settings',
     name: ROUTE_NAME.settings,
-    component: () => import('@/views/SettingsPage.vue'),
+    component: SettingsPage,
   },
 ]
+
+// Routes that require a specific channel capability to be visitable.
+const ROUTE_CAPABILITY: Partial<Record<string, keyof typeof capabilities.value>> = {
+  [ROUTE_NAME.rules]: 'rules',
+  [ROUTE_NAME.tools]: 'tools',
+}
 
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -56,7 +72,7 @@ const router = createRouter({
     {
       path: '/setup',
       name: ROUTE_NAME.setup,
-      component: () => import('@/views/SetupPage.vue'),
+      component: SetupPage,
     },
     {
       path: '/:catchAll(.*)',
@@ -89,7 +105,14 @@ router.beforeEach((to, from) => {
   }
 
   if (!activeBackend.value && to.name !== ROUTE_NAME.setup) {
-    return { name: ROUTE_NAME.setup }
+    router.push({ name: ROUTE_NAME.setup, query: { setupMode: 'manual' } })
+    return
+  }
+
+  // Block navigation to a page the active backend's channels can't serve.
+  const requiredCap = typeof to.name === 'string' ? ROUTE_CAPABILITY[to.name] : undefined
+  if (requiredCap && !capabilities.value[requiredCap]) {
+    router.push({ name: ROUTE_NAME.proxies })
   }
 })
 
@@ -101,6 +124,14 @@ watch([language, activeBackend], () => {
   setTimeout(() => {
     setTitleByName(router.currentRoute.value.name)
   })
+})
+
+watch(capabilities, (currentCapabilities) => {
+  const routeName = router.currentRoute.value.name
+  const requiredCap = typeof routeName === 'string' ? ROUTE_CAPABILITY[routeName] : undefined
+  if (requiredCap && !currentCapabilities[requiredCap]) {
+    router.push({ name: ROUTE_NAME.proxies })
+  }
 })
 
 export default router

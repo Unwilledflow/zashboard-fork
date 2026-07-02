@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { useCalculateMaxProxies } from '@/composables/proxiesScroll'
-import { handlerProxySelect } from '@/store/proxies'
+import { handlerProxySelect } from '@/assembly/proxies'
 import { computed } from 'vue'
 import ProxyNodeCard from './ProxyNodeCard.vue'
 import ProxyNodeGrid from './ProxyNodeGrid.vue'
-import VirtualProxyNodeGrid from './VirtualProxyNodeGrid.vue'
 
 const props = defineProps<{
   name: string
@@ -12,24 +11,15 @@ const props = defineProps<{
   renderProxies: string[]
 }>()
 
-const activeIndex = computed(() => props.renderProxies.indexOf(props.now ?? ''))
-const isVirtualGrid = computed(() => props.renderProxies.length > 200)
 const { maxProxies } = useCalculateMaxProxies(
-  () => props.renderProxies.length,
-  activeIndex,
-  () => !isVirtualGrid.value,
+  props.renderProxies.length,
+  props.renderProxies.indexOf(props.now ?? ''),
 )
 const proxies = computed(() => props.renderProxies.slice(0, maxProxies.value))
 </script>
 
 <template>
-  <VirtualProxyNodeGrid
-    v-if="isVirtualGrid"
-    :name="name"
-    :now="now"
-    :nodes="renderProxies"
-  />
-  <ProxyNodeGrid v-else>
+  <ProxyNodeGrid>
     <ProxyNodeCard
       v-for="node in proxies"
       :key="node"

@@ -1,7 +1,7 @@
 <template>
   <div
     ref="parentRef"
-    class="base-container m-3 h-full overflow-auto"
+    class="base-container m-3 h-full overflow-auto backdrop-blur-none!"
     :class="{
       'select-none': isDragging,
     }"
@@ -22,7 +22,9 @@
           }
         "
       >
-        <thead class="bg-base-100 sticky top-0 z-10">
+        <thead
+          class="bg-base-100 border-base-300/60 sticky top-0 z-10 border-b backdrop-blur-none!"
+        >
           <tr
             v-for="headerGroup in tanstackTable.getHeaderGroups()"
             :key="headerGroup.id"
@@ -39,24 +41,12 @@
                   header.column.getIsPinned() === 'left' &&
                   'pinned-td sticky left-0 z-20',
               ]"
-              :tabindex="header.column.getCanSort() ? 0 : undefined"
-              :aria-sort="
-                header.column.getIsSorted() === 'asc'
-                  ? 'ascending'
-                  : header.column.getIsSorted() === 'desc'
-                    ? 'descending'
-                    : header.column.getCanSort()
-                      ? 'none'
-                      : undefined
-              "
               :style="[
                 isManualTable && {
                   width: `${header.getSize()}px`,
                 },
               ]"
               @click="header.column.getToggleSortingHandler()?.($event)"
-              @keydown.enter.prevent="header.column.getToggleSortingHandler()?.($event)"
-              @keydown.space.prevent="header.column.getToggleSortingHandler()?.($event)"
             >
               <div class="flex items-center gap-1">
                 <FlexRender
@@ -67,35 +57,25 @@
                 </FlexRender>
                 <ArrowUpCircleIcon
                   class="h-4 w-4"
-                  aria-hidden="true"
                   v-if="header.column.getIsSorted() === 'asc'"
                 />
                 <ArrowDownCircleIcon
                   class="h-4 w-4"
-                  aria-hidden="true"
                   v-if="header.column.getIsSorted() === 'desc'"
                 />
                 <div>
                   <button
                     v-if="header.column.getCanGroup()"
-                    type="button"
                     class="btn btn-xs btn-circle btn-ghost"
-                    :aria-label="
-                      header.column.getIsGrouped()
-                        ? $t('ungroupColumn', { name: $t(header.column.id) })
-                        : $t('groupByColumn', { name: $t(header.column.id) })
-                    "
                     @click.stop="() => header.column.getToggleGroupingHandler()()"
                   >
                     <MagnifyingGlassMinusIcon
                       v-if="header.column.getIsGrouped()"
                       class="h-4 w-4"
-                      aria-hidden="true"
                     />
                     <MagnifyingGlassPlusIcon
                       v-else
                       class="h-4 w-4"
-                      aria-hidden="true"
                     />
                   </button>
                   <button
@@ -103,24 +83,16 @@
                       header.column.id === CONNECTIONS_TABLE_ACCESSOR_KEY.Host ||
                       header.column.id === CONNECTIONS_TABLE_ACCESSOR_KEY.SniffHost
                     "
-                    type="button"
                     class="btn btn-xs btn-circle btn-ghost"
-                    :aria-label="
-                      header.column.getIsPinned() === 'left'
-                        ? $t('unpinColumn', { name: $t(header.column.id) })
-                        : $t('pinColumn', { name: $t(header.column.id) })
-                    "
                     @click.stop="() => handlePinColumn(header.column)"
                   >
                     <MapPinIcon
                       v-if="header.column.getIsPinned() !== 'left'"
                       class="h-4 w-4"
-                      aria-hidden="true"
                     />
                     <XMarkIcon
                       v-else
                       class="h-4 w-4"
-                      aria-hidden="true"
                     />
                   </button>
                 </div>
@@ -140,25 +112,14 @@
           <tr v-if="rows.length === 0">
             <td
               :colspan="tanstackTable.getVisibleLeafColumns().length"
-              class="h-90"
+              class="text-base-content/50 h-90"
             >
-              <EmptyState
-                :icon="ArrowsRightLeftIcon"
-                :title="
-                  $t(
-                    connectionTabShow === CONNECTION_TAB_TYPE.ACTIVE
-                      ? 'noConnections'
-                      : 'noClosedConnections',
-                  )
-                "
-                :description="
-                  $t(
-                    connectionTabShow === CONNECTION_TAB_TYPE.ACTIVE
-                      ? 'noConnectionsDesc'
-                      : 'noClosedConnectionsDesc',
-                  )
-                "
-              />
+              <div class="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                <CircleStackIcon class="h-10 w-10 opacity-60" />
+                <div class="space-y-1">
+                  <div class="text-base font-medium">{{ t('noData') }}</div>
+                </div>
+              </div>
             </td>
           </tr>
           <tr
@@ -168,16 +129,12 @@
               height: `${virtualRow.size}px`,
               transform: `translateY(${virtualRow.start - index * virtualRow.size}px)`,
             }"
-            class="connection-row hover:bg-base-content/[0.04]"
+            class="hover:bg-primary! hover:text-primary-content!"
             :class="[
               virtualRow.index % 2 === 0 ? 'bg-base-150' : 'bg-base-100',
               !isDragging ? 'cursor-pointer' : 'cursor-grabbing',
             ]"
-            role="button"
-            tabindex="0"
             @click="handlerClickRow(rows[virtualRow.index])"
-            @keydown.enter.prevent="handleRowKeydown($event, rows[virtualRow.index])"
-            @keydown.space.prevent="handleRowKeydown($event, rows[virtualRow.index])"
           >
             <td
               v-for="cell in rows[virtualRow.index].getVisibleCells()"
@@ -247,8 +204,11 @@
 </template>
 
 <script setup lang="ts">
-import { blockConnectionByIdAPI, disconnectByIdAPI } from '@/api'
-import EmptyState from '@/components/common/EmptyState.vue'
+import {
+  blockConnectionByIdAPI,
+  disconnectByIdAPI,
+  getConnectionDisplayValue,
+} from '@/assembly/connections'
 import { useConnections } from '@/composables/connections'
 import {
   CONNECTION_TAB_TYPE,
@@ -257,7 +217,13 @@ import {
   TABLE_SIZE,
   TABLE_WIDTH_MODE,
 } from '@/constant'
-import { getConnectionDisplayValue } from '@/helper/connection'
+import {
+  getConnectionChains,
+  getConnectionDownload,
+  getConnectionSmartBlock,
+  getConnectionStart,
+  getConnectionUpload,
+} from '@/helper'
 import { backgroundImage } from '@/helper/indexeddb'
 import { showNotification } from '@/helper/notification'
 import { connectionFilter, connectionTabShow, renderConnections } from '@/store/connections'
@@ -273,7 +239,7 @@ import {
   ArrowDownCircleIcon,
   ArrowRightCircleIcon,
   ArrowUpCircleIcon,
-  ArrowsRightLeftIcon,
+  CircleStackIcon,
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
   MapPinIcon,
@@ -300,7 +266,7 @@ import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useStorage } from '@vueuse/core'
 import dayjs from 'dayjs'
 import { twMerge } from 'tailwind-merge'
-import { computed, h, onBeforeUnmount, ref, type VNode } from 'vue'
+import { computed, h, ref, type VNode } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HighlightText from '../common/HighlightText.vue'
 import ProxyName from '../proxies/ProxyName.vue'
@@ -321,6 +287,7 @@ const columnWidthMap = useStorage('config/table-column-width', {
   [CONNECTIONS_TABLE_ACCESSOR_KEY.SourcePort]: 100,
   [CONNECTIONS_TABLE_ACCESSOR_KEY.SniffHost]: 200,
   [CONNECTIONS_TABLE_ACCESSOR_KEY.Destination]: 150,
+  [CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP]: 200,
   [CONNECTIONS_TABLE_ACCESSOR_KEY.ConnectTime]: 100,
 } as Record<CONNECTIONS_TABLE_ACCESSOR_KEY, number>)
 
@@ -353,41 +320,35 @@ const columns: ColumnDef<Connection>[] = [
         'button',
         {
           class: 'btn btn-xs btn-circle',
-          'aria-label': t('disconnectConnection'),
-          title: t('disconnectConnection'),
           onClick: (e) => {
             const connection = row.original
 
             e.stopPropagation()
-            void disconnectByIdAPI(connection.id).catch(() => {})
+            disconnectByIdAPI(connection.id)
           },
         },
         [
           h(XMarkIcon, {
             class: 'h-4 w-4',
-            'aria-hidden': 'true',
           }),
         ],
       )
 
-      if (row.original.metadata.smartBlock === 'normal') {
+      if (getConnectionSmartBlock(row.original) === 'normal') {
         const degradeButton = h(
           'button',
           {
             class: 'btn btn-xs btn-circle',
-            'aria-label': t('blockConnection'),
-            title: t('blockConnection'),
             onClick: (e) => {
               const connection = row.original
 
               e.stopPropagation()
-              void blockConnectionByIdAPI(connection.id).catch(() => {})
+              blockConnectionByIdAPI(connection.id)
             },
           },
           [
             h(NoSymbolIcon, {
               class: 'h-4 w-4',
-              'aria-hidden': 'true',
             }),
           ],
         )
@@ -437,7 +398,7 @@ const columns: ColumnDef<Connection>[] = [
     cell: ({ row }) => {
       const chains: VNode[] = []
       const isReverse = proxyChainDirection.value === PROXY_CHAIN_DIRECTION.REVERSE
-      let originChains = row.original.chains
+      let originChains = getConnectionChains(row.original)
 
       if (!showFullProxyChain.value && originChains.length > 2) {
         originChains = [originChains[0], originChains[originChains.length - 1]]
@@ -472,7 +433,10 @@ const columns: ColumnDef<Connection>[] = [
     accessorFn: (original) =>
       getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.Outbound),
     cell: ({ row }) => {
-      return h(ProxyName, { name: row.original.chains[0], filter: connectionFilter.value })
+      return h(ProxyName, {
+        name: getConnectionChains(row.original)[0],
+        filter: connectionFilter.value,
+      })
     },
   },
   {
@@ -483,7 +447,8 @@ const columns: ColumnDef<Connection>[] = [
       getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.ConnectTime),
     cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.ConnectTime),
     sortingFn: (prev, next) =>
-      dayjs(next.original.start).valueOf() - dayjs(prev.original.start).valueOf(),
+      dayjs(getConnectionStart(next.original)).valueOf() -
+      dayjs(getConnectionStart(prev.original)).valueOf(),
   },
   {
     header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.DlSpeed),
@@ -513,7 +478,8 @@ const columns: ColumnDef<Connection>[] = [
     accessorFn: (original) =>
       getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.Download),
     cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.Download),
-    sortingFn: (prev, next) => prev.original.download - next.original.download,
+    sortingFn: (prev, next) =>
+      getConnectionDownload(prev.original) - getConnectionDownload(next.original),
   },
   {
     header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.Upload),
@@ -522,7 +488,8 @@ const columns: ColumnDef<Connection>[] = [
     id: CONNECTIONS_TABLE_ACCESSOR_KEY.Upload,
     accessorFn: (original) => getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.Upload),
     cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.Upload),
-    sortingFn: (prev, next) => prev.original.upload - next.original.upload,
+    sortingFn: (prev, next) =>
+      getConnectionUpload(prev.original) - getConnectionUpload(next.original),
   },
   {
     header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.SourceIP),
@@ -553,6 +520,12 @@ const columns: ColumnDef<Connection>[] = [
     cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.DestinationType),
   },
   {
+    header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP),
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP,
+    accessorFn: (original) => getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP),
+    cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP),
+  },
+  {
     header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.RemoteAddress),
     id: CONNECTIONS_TABLE_ACCESSOR_KEY.RemoteAddress,
     accessorFn: (original) =>
@@ -565,6 +538,27 @@ const columns: ColumnDef<Connection>[] = [
     accessorFn: (original) =>
       getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.InboundUser),
     cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.InboundUser),
+  },
+  {
+    header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.Protocol),
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.Protocol,
+    accessorFn: (original) =>
+      getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.Protocol),
+    cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.Protocol),
+  },
+  {
+    header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundType),
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundType,
+    accessorFn: (original) =>
+      getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundType),
+    cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundType),
+  },
+  {
+    header: () => t(CONNECTIONS_TABLE_ACCESSOR_KEY.FromOutbound),
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.FromOutbound,
+    accessorFn: (original) =>
+      getTableDisplayValue(original, CONNECTIONS_TABLE_ACCESSOR_KEY.FromOutbound),
+    cell: highlightedCell(CONNECTIONS_TABLE_ACCESSOR_KEY.FromOutbound),
   },
 ]
 
@@ -688,7 +682,13 @@ const sizeOfTable = computed(() => {
 })
 
 const inheritedStyle = computed(() => {
-  return backgroundImage.value ? 'bg-inherit glass-surface' : 'bg-inherit'
+  const baseStyle = 'bg-inherit'
+
+  if (!backgroundImage.value) {
+    return baseStyle
+  }
+
+  return `${baseStyle} backdrop-blur-sm`
 })
 
 const handlerClickRow = (row: Row<Connection>) => {
@@ -701,11 +701,6 @@ const handlerClickRow = (row: Row<Connection>) => {
   } else {
     handlerInfo(row.original)
   }
-}
-
-const handleRowKeydown = (e: KeyboardEvent, row: Row<Connection>) => {
-  if (e.target !== e.currentTarget) return
-  handlerClickRow(row)
 }
 
 const handlePinColumn = (column: Column<Connection, unknown>) => {
@@ -727,95 +722,44 @@ const handlePinColumn = (column: Column<Connection, unknown>) => {
 }
 
 const isDragging = ref(false)
+const isMouseDown = ref(false)
 const DRAG_THRESHOLD = Math.pow(3, 2)
-let isMouseDown = false
-let dragStartX = 0
-let dragStartY = 0
-let pendingScrollX = 0
-let pendingScrollY = 0
-let dragScrollFrame: number | undefined
-let resetDraggingTimer: ReturnType<typeof setTimeout> | undefined
-
-const flushDragScroll = () => {
-  dragScrollFrame = undefined
-  if (!parentRef.value) return
-
-  parentRef.value.scrollLeft -= pendingScrollX
-  parentRef.value.scrollTop -= pendingScrollY
-  pendingScrollX = 0
-  pendingScrollY = 0
-}
-
-const scheduleDragScroll = () => {
-  if (dragScrollFrame !== undefined) return
-  dragScrollFrame = requestAnimationFrame(flushDragScroll)
-}
 
 const handleMouseDown = (e: MouseEvent) => {
   if (e.button !== 0) return // 只处理左键
-  isMouseDown = true
-  dragStartX = e.clientX
-  dragStartY = e.clientY
-  pendingScrollX = 0
-  pendingScrollY = 0
-  if (resetDraggingTimer) {
-    clearTimeout(resetDraggingTimer)
-    resetDraggingTimer = undefined
-  }
+  isMouseDown.value = true
   e.preventDefault()
 }
 
 const handleMouseMove = (e: MouseEvent) => {
-  if (!isMouseDown || !parentRef.value) return
+  if (!isMouseDown.value || !parentRef.value) return
 
   const deltaX = e.movementX
   const deltaY = e.movementY
 
   // 检查是否超过拖动阈值
-  if (!isDragging.value) {
-    const totalX = e.clientX - dragStartX
-    const totalY = e.clientY - dragStartY
-
-    if (Math.pow(totalX, 2) + Math.pow(totalY, 2) <= DRAG_THRESHOLD) {
-      return
-    }
-
+  if (!isDragging.value && Math.pow(deltaX, 2) + Math.pow(deltaY, 2) > DRAG_THRESHOLD) {
     isDragging.value = true
   }
 
-  pendingScrollX += deltaX
-  pendingScrollY += deltaY
-  scheduleDragScroll()
-  e.preventDefault()
+  if (isDragging.value) {
+    parentRef.value.scrollLeft -= deltaX
+    parentRef.value.scrollTop -= deltaY
+    e.preventDefault()
+  }
 }
 
 const handleMouseUp = () => {
-  isMouseDown = false
-
-  if (dragScrollFrame !== undefined) {
-    cancelAnimationFrame(dragScrollFrame)
-    flushDragScroll()
-  }
-
   // 延迟重置拖动状态，以防止在拖动结束后立即触发点击事件
   if (isDragging.value) {
-    resetDraggingTimer = setTimeout(() => {
+    setTimeout(() => {
       isDragging.value = false
-      resetDraggingTimer = undefined
     }, 100)
   }
+  isMouseDown.value = false
 }
 
 // 复制功能
-onBeforeUnmount(() => {
-  if (dragScrollFrame !== undefined) {
-    cancelAnimationFrame(dragScrollFrame)
-  }
-  if (resetDraggingTimer) {
-    clearTimeout(resetDraggingTimer)
-  }
-})
-
 const copyToClipboard = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text)

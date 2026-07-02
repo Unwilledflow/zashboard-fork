@@ -2,20 +2,17 @@
   <CollapseCard :name="proxyProvider.name">
     <template v-slot:title>
       <div class="flex items-center justify-between gap-2">
-        <div class="flex flex-1 items-center gap-1">
-          <span class="text-base font-semibold tracking-tight">{{ proxyProvider.name }}</span>
-          <span class="text-base-content/60 text-xs tabular-nums">
-            · {{ proxyProvider.vehicleType }} · {{ proxiesCount }}
+        <div class="flex flex-1 items-center gap-2.5">
+          <span class="text-base-content font-medium">{{ proxyProvider.name }}</span>
+          <span
+            class="text-base-content/40 min-w-0 flex-1 truncate text-[11px] font-medium tracking-wider uppercase tabular-nums"
+          >
+            {{ proxyProvider.vehicleType }} · {{ proxiesCount }}
           </span>
         </div>
         <div class="flex items-center gap-1.5">
           <button
-            type="button"
             class="btn btn-circle btn-ghost btn-sm z-30"
-            :aria-label="$t('speedtest')"
-            :title="$t('speedtest')"
-            :disabled="isHealthChecking"
-            :aria-busy="isHealthChecking"
             @click.stop="healthCheckClickHandler"
           >
             <span
@@ -29,18 +26,12 @@
           </button>
           <button
             v-if="proxyProvider.vehicleType !== 'Inline'"
-            type="button"
-            :class="updateButtonClass"
-            :aria-label="$t('refresh')"
-            :title="$t('refresh')"
-            :disabled="isUpdating"
-            :aria-busy="isUpdating"
+            :class="
+              twMerge('btn btn-circle btn-ghost btn-sm z-30', isUpdating ? 'animate-spin' : '')
+            "
             @click.stop="updateProviderClickHandler"
           >
-            <ArrowPathIcon
-              class="h-3.5 w-3.5 opacity-60"
-              aria-hidden="true"
-            />
+            <ArrowPathIcon class="h-3.5 w-3.5 opacity-60" />
           </button>
         </div>
       </div>
@@ -79,15 +70,17 @@
 </template>
 
 <script setup lang="ts">
-import { isRequestCanceled, proxyProviderHealthCheckAPI, updateProxyProviderAPI } from '@/api'
+import { proxyProviderHealthCheckAPI, updateProxyProviderAPI } from '@/assembly/proxies'
 import { useBounceOnVisible } from '@/composables/bouncein'
 import { useRenderProxyList } from '@/composables/renderProxies'
 import { fromNow, prettyBytesHelper } from '@/helper/utils'
-import { fetchProxies, proxyProviderByName } from '@/store/proxies'
+import { fetchProxies } from '@/assembly/proxies'
+import { proxyProviederList } from '@/assembly/proxies'
 import { ArrowPathIcon, BoltIcon } from '@heroicons/vue/24/outline'
 import dayjs from 'dayjs'
-import { toFinite } from 'lodash-es'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { toFinite } from 'lodash'
+import { twMerge } from 'tailwind-merge'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CollapseCard from '../common/CollapseCard.vue'
 import ProxiesContent from './ProxiesContent.vue'
@@ -96,9 +89,10 @@ import ProxyPreview from './ProxyPreview.vue'
 const props = defineProps<{
   name: string
 }>()
-const { t } = useI18n()
 
-const proxyProvider = computed(() => proxyProviderByName.value.get(props.name)!)
+const proxyProvider = computed(
+  () => proxyProviederList.value.find((group) => group.name === props.name)!,
+)
 const allProxies = computed(() => proxyProvider.value.proxies.map((node) => node.name) ?? [])
 const { renderProxies, proxiesCount } = useRenderProxyList(allProxies)
 
@@ -112,6 +106,7 @@ const subscriptionInfo = computed(() => {
       return null
     }
 
+    const { t } = useI18n()
     const total = prettyBytesHelper(Total, { binary: true })
     const used = prettyBytesHelper(Download + Upload, { binary: true })
     const percentage = toFinite((((Download + Upload) / Total) * 100).toFixed(2))
@@ -143,76 +138,32 @@ const usageBarColor = computed(() => {
 
 const isUpdating = ref(false)
 const isHealthChecking = ref(false)
-const updateButtonClass = computed(() =>
-  isUpdating.value
-    ? 'btn btn-circle btn-ghost btn-sm z-30 animate-spin'
-    : 'btn btn-circle btn-ghost btn-sm z-30',
-)
-let updateProviderController: AbortController | undefined
-let healthCheckController: AbortController | undefined
-let updateProviderSeq = 0
-let healthCheckSeq = 0
-
-const isCurrentUpdate = (controller: AbortController, seq: number) => {
-  return updateProviderController === controller && updateProviderSeq === seq
-}
-
-const isCurrentHealthCheck = (controller: AbortController, seq: number) => {
-  return healthCheckController === controller && healthCheckSeq === seq
-}
 
 const healthCheckClickHandler = async () => {
   if (isHealthChecking.value) return
 
-  healthCheckController?.abort()
-  const controller = new AbortController()
-  const seq = ++healthCheckSeq
-  healthCheckController = controller
   isHealthChecking.value = true
   try {
-    await proxyProviderHealthCheckAPI(props.name, controller.signal)
-    if (isCurrentHealthCheck(controller, seq)) await fetchProxies()
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    // Request interceptor surfaces API failures; keep this click handler settled.
-  } finally {
-    if (isCurrentHealthCheck(controller, seq)) {
-      isHealthChecking.value = false
-      healthCheckController = undefined
-    }
+    await proxyProviderHealthCheckAPI(props.name)
+    await fetchProxies()
+    isHealthChecking.value = false
+  } catch {
+    isHealthChecking.value = false
   }
 }
 
 const updateProviderClickHandler = async () => {
   if (isUpdating.value) return
 
-  updateProviderController?.abort()
-  const controller = new AbortController()
-  const seq = ++updateProviderSeq
-  updateProviderController = controller
   isUpdating.value = true
   try {
-    await updateProxyProviderAPI(props.name, controller.signal)
-    if (isCurrentUpdate(controller, seq)) await fetchProxies()
-  } catch (error) {
-    if (isRequestCanceled(error)) return
-    // Request interceptor surfaces API failures; keep this click handler settled.
-  } finally {
-    if (isCurrentUpdate(controller, seq)) {
-      isUpdating.value = false
-      updateProviderController = undefined
-    }
+    await updateProxyProviderAPI(props.name)
+    await fetchProxies()
+    isUpdating.value = false
+  } catch {
+    isUpdating.value = false
   }
 }
 
 useBounceOnVisible()
-
-onBeforeUnmount(() => {
-  updateProviderController?.abort()
-  healthCheckController?.abort()
-  updateProviderSeq += 1
-  healthCheckSeq += 1
-  updateProviderController = undefined
-  healthCheckController = undefined
-})
 </script>

@@ -1,2 +1,2 @@
-pnpm type-check
-pnpm lint-staged
+corepack pnpm type-check
+corepack pnpm lint-staged

@@ -5,16 +5,10 @@
   >
     <div class="flex items-center gap-2">
       <button
-        type="button"
         class="btn btn-circle btn-ghost btn-xs"
-        :aria-label="$t('close')"
-        :title="$t('close')"
         @click="$emit('close')"
       >
-        <ArrowLeftIcon
-          class="h-4 w-4"
-          aria-hidden="true"
-        />
+        <ArrowLeftIcon class="h-4 w-4" />
       </button>
       <input
         class="input input-sm input-bordered flex-1"
@@ -23,16 +17,11 @@
         :placeholder="$t('folder_name')"
       />
       <button
-        type="button"
         class="btn btn-circle btn-ghost btn-xs text-error"
-        :aria-label="$t('delete')"
         @click="onDelete"
         :title="$t('delete')"
       >
-        <TrashIcon
-          class="h-4 w-4"
-          aria-hidden="true"
-        />
+        <TrashIcon class="h-4 w-4" />
       </button>
     </div>
 
@@ -83,27 +72,17 @@
             "
           />
           <button
-            type="button"
             class="btn btn-circle btn-ghost btn-xs"
-            aria-label="Remove rule"
-            title="Remove rule"
             @click="removeRule(idx)"
           >
-            <XMarkIcon
-              class="h-3.5 w-3.5"
-              aria-hidden="true"
-            />
+            <XMarkIcon class="h-3.5 w-3.5" />
           </button>
         </div>
         <button
-          type="button"
           class="btn btn-ghost btn-xs justify-start gap-1"
           @click="addRule"
         >
-          <PlusIcon
-            class="h-3.5 w-3.5"
-            aria-hidden="true"
-          />
+          <PlusIcon class="h-3.5 w-3.5" />
           {{ $t('folder_add_rule') }}
         </button>
       </div>
@@ -172,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { proxyGroupList } from '@/store/proxies'
+import { proxyGroupList } from '@/assembly/proxies'
 import {
   addGroupToFolder,
   folders,

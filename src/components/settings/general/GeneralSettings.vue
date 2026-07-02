@@ -4,10 +4,30 @@
       {{ $t('general') }}
     </div>
     <div class="settings-grid">
-      <LanguageSelect v-if="isVisibleLanguage" />
-      <div
-        v-if="isVisibleAutoUpgrade"
-        class="setting-item"
+      <SettingItem
+        :setting-key="k.actions"
+        :when="!isSingboxBackend"
+      >
+        <div class="setting-item-label">
+          {{ $t('upgradeDashboard') }}
+        </div>
+        <button
+          :class="twMerge('btn btn-sm', isUIUpgrading ? 'animate-pulse' : '')"
+          @click="handlerClickUpgradeUI"
+        >
+          {{ $t('upgradeDashboard') }}
+        </button>
+      </SettingItem>
+      <SettingItem :setting-key="k.actions">
+        <div class="setting-item-label">
+          {{ $t('dashboardSettings') }}
+        </div>
+        <DashboardSettings />
+      </SettingItem>
+      <LanguageSelect />
+      <SettingItem
+        :setting-key="k.autoUpgradeDashboard"
+        :when="!isSingboxBackend"
       >
         <div class="setting-item-label">
           {{ $t('autoUpgradeDashboard') }}
@@ -17,36 +37,24 @@
           type="checkbox"
           v-model="autoUpgradeDashboard"
         />
-      </div>
-      <div
-        v-if="isVisibleAutoDisconnectIdleUDP"
-        class="setting-item"
-      >
+      </SettingItem>
+      <SettingItem :setting-key="k.autoDisconnectIdleUDP">
         <div class="setting-item-label">
           {{ $t('autoDisconnectIdleUDP') }}
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle h-6 min-h-6 w-6"
-            :aria-label="$t('autoDisconnectIdleUDPTip')"
-            :title="$t('autoDisconnectIdleUDPTip')"
+          <QuestionMarkCircleIcon
+            class="h-4 w-4 cursor-pointer"
             @mouseenter="showTip($event, $t('autoDisconnectIdleUDPTip'))"
-            @focus="showTip($event, $t('autoDisconnectIdleUDPTip'))"
-          >
-            <QuestionMarkCircleIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
-          </button>
+          />
         </div>
         <input
           type="checkbox"
           v-model="autoDisconnectIdleUDP"
           class="toggle"
         />
-      </div>
-      <div
-        v-if="autoDisconnectIdleUDP && isVisibleAutoDisconnectIdleUDPTime"
-        class="setting-item"
+      </SettingItem>
+      <SettingItem
+        :setting-key="k.autoDisconnectIdleUDPTime"
+        :when="autoDisconnectIdleUDP"
       >
         <div class="setting-item-label">
           {{ $t('autoDisconnectIdleUDPTime') }}
@@ -57,26 +65,14 @@
           v-model="autoDisconnectIdleUDPTime"
         />
         mins
-      </div>
-      <div
-        v-if="isVisibleIPInfoAPI"
-        class="setting-item"
-      >
+      </SettingItem>
+      <SettingItem :setting-key="k.IPInfoAPI">
         <div class="setting-item-label">
           {{ $t('IPInfoAPI') }}
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle h-6 min-h-6 w-6"
-            :aria-label="$t('IPInfoAPITip')"
-            :title="$t('IPInfoAPITip')"
+          <QuestionMarkCircleIcon
+            class="h-4 w-4 cursor-pointer"
             @mouseenter="showTip($event, $t('IPInfoAPITip'))"
-            @focus="showTip($event, $t('IPInfoAPITip'))"
-          >
-            <QuestionMarkCircleIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
-          </button>
+          />
         </div>
         <select
           class="select select-sm min-w-24"
@@ -90,36 +86,38 @@
             {{ opt }}
           </option>
         </select>
-      </div>
-      <div
-        v-if="isVisibleLowPowerMode"
-        class="setting-item"
-      >
+      </SettingItem>
+      <SettingItem :setting-key="k.geoipCountryDatabaseURL">
         <div class="setting-item-label">
-          {{ $t('lowPowerMode') }}
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle h-6 min-h-6 w-6"
-            :aria-label="$t('lowPowerModeTip')"
-            :title="$t('lowPowerModeTip')"
-            @mouseenter="showTip($event, $t('lowPowerModeTip'))"
-            @focus="showTip($event, $t('lowPowerModeTip'))"
-          >
-            <QuestionMarkCircleIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
-          </button>
+          {{ $t('geoipCountryDatabaseURL') }}
+          <QuestionMarkCircleIcon
+            class="h-4 w-4 cursor-pointer"
+            @mouseenter="showTip($event, $t('geoipDatabaseURLTip'))"
+          />
         </div>
-        <input
-          type="checkbox"
-          v-model="lowPowerMode"
-          class="toggle"
+        <TextInput
+          class="flex-2"
+          v-model="geoipCountryDatabaseURL"
+          :clearable="true"
         />
-      </div>
-      <div
-        v-if="isVisibleScrollAnimationEffect"
-        class="setting-item md:hidden!"
+      </SettingItem>
+      <SettingItem :setting-key="k.geoipASNDatabaseURL">
+        <div class="setting-item-label">
+          {{ $t('geoipASNDatabaseURL') }}
+          <QuestionMarkCircleIcon
+            class="h-4 w-4 cursor-pointer"
+            @mouseenter="showTip($event, $t('geoipDatabaseURLTip'))"
+          />
+        </div>
+        <TextInput
+          class="flex-2"
+          v-model="geoipASNDatabaseURL"
+          :clearable="true"
+        />
+      </SettingItem>
+      <SettingItem
+        :setting-key="k.scrollAnimationEffect"
+        class="md:hidden!"
       >
         <div class="setting-item-label">
           {{ $t('scrollAnimationEffect') }}
@@ -129,10 +127,10 @@
           v-model="scrollAnimationEffect"
           class="toggle"
         />
-      </div>
-      <div
-        v-if="isVisibleSwipeInPages"
-        class="setting-item md:hidden!"
+      </SettingItem>
+      <SettingItem
+        :setting-key="k.swipeInPages"
+        class="md:hidden!"
       >
         <div class="setting-item-label">
           {{ $t('swipeInPages') }}
@@ -142,10 +140,11 @@
           v-model="swipeInPages"
           class="toggle"
         />
-      </div>
-      <div
-        v-if="swipeInPages && isVisibleSwipeInTabs"
-        class="setting-item md:hidden!"
+      </SettingItem>
+      <SettingItem
+        :setting-key="k.swipeInTabs"
+        :when="swipeInPages"
+        class="md:hidden!"
       >
         <div class="setting-item-label">
           {{ $t('swipeInTabs') }}
@@ -155,91 +154,81 @@
           v-model="swipeInTabs"
           class="toggle"
         />
-      </div>
-      <div
-        v-if="isVisibleDisablePullToRefresh"
-        class="setting-item md:hidden!"
+      </SettingItem>
+      <SettingItem
+        :setting-key="k.disablePullToRefresh"
+        class="md:hidden!"
       >
         <div class="setting-item-label">
           {{ $t('disablePullToRefresh') }}
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle h-6 min-h-6 w-6"
-            :aria-label="$t('disablePullToRefreshTip')"
-            :title="$t('disablePullToRefreshTip')"
+          <QuestionMarkCircleIcon
+            class="h-4 w-4 cursor-pointer"
             @mouseenter="showTip($event, $t('disablePullToRefreshTip'))"
-            @focus="showTip($event, $t('disablePullToRefreshTip'))"
-          >
-            <QuestionMarkCircleIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
-          </button>
+          />
         </div>
         <input
           type="checkbox"
           v-model="disablePullToRefresh"
           class="toggle"
         />
-      </div>
-      <KeyboardShortcutsSettings v-if="isVisibleShortcuts" />
-      <div
-        v-if="isSingBox && isVisibleDisplayAllFeatures"
-        class="setting-item"
+      </SettingItem>
+      <KeyboardShortcutsSettings />
+      <SettingItem
+        :setting-key="k.displayAllFeatures"
+        :when="isSingBoxCore"
       >
         <div class="setting-item-label">
           {{ $t('displayAllFeatures') }}
-          <button
-            type="button"
-            class="btn btn-ghost btn-xs btn-circle h-6 min-h-6 w-6"
-            :aria-label="$t('displayAllFeaturesTip')"
-            :title="$t('displayAllFeaturesTip')"
+          <QuestionMarkCircleIcon
+            class="h-4 w-4 cursor-pointer"
             @mouseenter="showTip($event, $t('displayAllFeaturesTip'))"
-            @focus="showTip($event, $t('displayAllFeaturesTip'))"
-          >
-            <QuestionMarkCircleIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
-          </button>
+          />
         </div>
         <input
           type="checkbox"
           v-model="displayAllFeatures"
           class="toggle"
         />
-      </div>
+      </SettingItem>
     </div>
   </template>
 </template>
 
 <script setup lang="ts">
-import { isSingBox } from '@/api'
+import { isSingboxBackend } from '@/assembly/backend'
+import { isSingBoxCore, upgradeUIAPI } from '@/assembly/version'
+import DashboardSettings from '@/components/common/DashboardSettings.vue'
 import KeyboardShortcutsSettings from '@/components/settings/general/KeyboardShortcutsSettings.vue'
 import LanguageSelect from '@/components/settings/general/LanguageSelect.vue'
+import SettingItem from '@/components/settings/SettingItem.vue'
+import TextInput from '@/components/common/TextInput.vue'
 import { useIsSettingVisible } from '@/composables/settings'
 import { GENERAL_ITEM_KEYS } from '@/config/settingsItems'
 import { IP_INFO_API } from '@/constant'
+import { handlerUpgradeSuccess } from '@/helper'
 import { useTooltip } from '@/helper/tooltip'
 import { isMiddleScreen } from '@/helper/utils'
+import { twMerge } from 'tailwind-merge'
 import {
   autoDisconnectIdleUDP,
   autoDisconnectIdleUDPTime,
   autoUpgradeDashboard,
   disablePullToRefresh,
   displayAllFeatures,
+  geoipASNDatabaseURL,
+  geoipCountryDatabaseURL,
   IPInfoAPI,
   scrollAnimationEffect,
   swipeInPages,
   swipeInTabs,
-  lowPowerMode,
 } from '@/store/settings'
 import { QuestionMarkCircleIcon } from '@heroicons/vue/24/outline'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const { showTip } = useTooltip()
 
 const k = GENERAL_ITEM_KEYS
+const isVisibleActions = useIsSettingVisible(k.actions)
 const isVisibleLanguage = useIsSettingVisible(k.language)
 const isVisibleShortcutsSetting = useIsSettingVisible(k.keyboardShortcuts)
 const isVisibleShortcuts = computed(() => isVisibleShortcutsSetting.value && !isMiddleScreen.value)
@@ -247,27 +236,46 @@ const isVisibleAutoUpgrade = useIsSettingVisible(k.autoUpgradeDashboard)
 const isVisibleAutoDisconnectIdleUDP = useIsSettingVisible(k.autoDisconnectIdleUDP)
 const isVisibleAutoDisconnectIdleUDPTime = useIsSettingVisible(k.autoDisconnectIdleUDPTime)
 const isVisibleIPInfoAPI = useIsSettingVisible(k.IPInfoAPI)
-const isVisibleLowPowerMode = useIsSettingVisible(k.lowPowerMode)
+const isVisibleGeoipCountryDatabaseURL = useIsSettingVisible(k.geoipCountryDatabaseURL)
+const isVisibleGeoipASNDatabaseURL = useIsSettingVisible(k.geoipASNDatabaseURL)
 const isVisibleScrollAnimationEffect = useIsSettingVisible(k.scrollAnimationEffect)
 const isVisibleSwipeInPages = useIsSettingVisible(k.swipeInPages)
 const isVisibleSwipeInTabs = useIsSettingVisible(k.swipeInTabs)
 const isVisibleDisablePullToRefresh = useIsSettingVisible(k.disablePullToRefresh)
 const isVisibleDisplayAllFeatures = useIsSettingVisible(k.displayAllFeatures)
 
+const isUIUpgrading = ref(false)
+const handlerClickUpgradeUI = async () => {
+  if (isUIUpgrading.value) return
+  isUIUpgrading.value = true
+  try {
+    await upgradeUIAPI()
+    isUIUpgrading.value = false
+    handlerUpgradeSuccess()
+    setTimeout(() => {
+      window.location.reload()
+    }, 1000)
+  } catch {
+    isUIUpgrading.value = false
+  }
+}
+
 const hasVisibleGeneralItems = computed(() => {
   return (
+    isVisibleActions.value ||
     isVisibleLanguage.value ||
     isVisibleShortcuts.value ||
     isVisibleAutoUpgrade.value ||
     isVisibleAutoDisconnectIdleUDP.value ||
     (autoDisconnectIdleUDP.value && isVisibleAutoDisconnectIdleUDPTime.value) ||
     isVisibleIPInfoAPI.value ||
-    isVisibleLowPowerMode.value ||
+    isVisibleGeoipCountryDatabaseURL.value ||
+    isVisibleGeoipASNDatabaseURL.value ||
     isVisibleScrollAnimationEffect.value ||
     isVisibleSwipeInPages.value ||
     (swipeInPages.value && isVisibleSwipeInTabs.value) ||
     isVisibleDisablePullToRefresh.value ||
-    (isSingBox.value && isVisibleDisplayAllFeatures.value)
+    (isSingBoxCore.value && isVisibleDisplayAllFeatures.value)
   )
 })
 </script>

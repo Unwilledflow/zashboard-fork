@@ -1,6 +1,6 @@
 import { SETTINGS_MENU_KEY } from '@/constant'
 
-type SettingsCategoryItem = {
+export type SettingsCategoryItem = {
   key: string
   label: string
 }
@@ -72,8 +72,12 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       },
       { key: `${SETTINGS_MENU_KEY.general}.IPInfoAPI`, label: 'IPInfoAPI' },
       {
-        key: `${SETTINGS_MENU_KEY.general}.zashboardSettings.lowPowerMode`,
-        label: 'lowPowerMode',
+        key: `${SETTINGS_MENU_KEY.general}.geoipCountryDatabaseURL`,
+        label: 'geoipCountryDatabaseURL',
+      },
+      {
+        key: `${SETTINGS_MENU_KEY.general}.geoipASNDatabaseURL`,
+        label: 'geoipASNDatabaseURL',
       },
       {
         key: `${SETTINGS_MENU_KEY.general}.scrollAnimationEffect`,
@@ -194,7 +198,7 @@ export function getItemKeysByCategory(categoryKey: SETTINGS_MENU_KEY): string[] 
  * Returns the category key plus all item keys for that category.
  * Use when you need both the top-level menu key and all sub-item keys (e.g. getAllSettingKeys).
  */
-function getAllKeysForCategory(categoryKey: SETTINGS_MENU_KEY): string[] {
+export function getAllKeysForCategory(categoryKey: SETTINGS_MENU_KEY): string[] {
   const category = SETTINGS_CATEGORIES.find((c) => c.key === categoryKey)
   if (!category) return []
   return [category.key, ...category.items.map((item) => item.key)]

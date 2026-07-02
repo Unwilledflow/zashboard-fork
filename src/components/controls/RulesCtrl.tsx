@@ -1,18 +1,25 @@
-import { isRequestCanceled, updateRuleProviderAPI } from '@/api'
+import {
+  fetchRules,
+  ruleProviderList,
+  rules,
+  rulesFilter,
+  rulesTabShow,
+  updateRuleProviderAPI,
+} from '@/assembly/rules'
 import { useCtrlsBar } from '@/composables/useCtrlsBar'
 import { RULE_TAB_TYPE } from '@/constant'
 import { showNotification } from '@/helper/notification'
-import { fetchRules, ruleProviderList, rules, rulesFilter, rulesTabShow } from '@/store/rules'
 import {
   disconnectOnRuleDisable,
   displayLatencyInRule,
   displayNowNodeInRule,
 } from '@/store/settings'
 import { ArrowPathIcon, WrenchScrewdriverIcon } from '@heroicons/vue/24/outline'
-import { computed, defineComponent, onBeforeUnmount, ref } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CtrlsBar from '../common/CtrlsBar.vue'
 import DialogWrapper from '../common/DialogWrapper.vue'
+import SegmentedControl from '../common/SegmentedControl.vue'
 import TextInput from '../common/TextInput.vue'
 
 export default defineComponent({
@@ -22,67 +29,40 @@ export default defineComponent({
     const settingsModel = ref(false)
     const isUpgrading = ref(false)
     const { isLargeCtrlsBar } = useCtrlsBar()
-    let updateAllProvidersController: AbortController | undefined
-    let updateAllProvidersSeq = 0
-
-    const isCurrentUpdateAllProviders = (controller: AbortController, seq: number) => {
-      return updateAllProvidersController === controller && updateAllProvidersSeq === seq
-    }
-
     const hasProviders = computed(() => {
       return ruleProviderList.value.length > 0
     })
 
     const handlerClickUpgradeAllProviders = async () => {
       if (isUpgrading.value) return
-
-      updateAllProvidersController?.abort()
-      const controller = new AbortController()
-      const seq = ++updateAllProvidersSeq
-      updateAllProvidersController = controller
       isUpgrading.value = true
       try {
-        const providers = [...ruleProviderList.value]
         let updateCount = 0
-        let failedCount = 0
 
-        await Promise.allSettled(
-          providers.map(async (provider) => {
-            try {
-              await updateRuleProviderAPI(provider.name, controller.signal)
-            } catch (error) {
-              if (isRequestCanceled(error)) return
-              failedCount++
-            } finally {
-              if (!isCurrentUpdateAllProviders(controller, seq)) return
+        await Promise.all(
+          ruleProviderList.value.map((provider) =>
+            updateRuleProviderAPI(provider.name).then(() => {
               updateCount++
 
-              const isFinished = updateCount === providers.length
+              const isFinished = updateCount === ruleProviderList.value.length
 
               showNotification({
                 key: 'updateFinishedTip',
                 content: 'updateFinishedTip',
                 params: {
-                  number: `${updateCount}/${providers.length}`,
+                  number: `${updateCount}/${ruleProviderList.value.length}`,
                 },
-                type: isFinished ? (failedCount ? 'alert-warning' : 'alert-success') : 'alert-info',
+                type: isFinished ? 'alert-success' : 'alert-info',
                 timeout: isFinished ? 2000 : 0,
               })
-            }
-          }),
+            }),
+          ),
         )
-        if (isCurrentUpdateAllProviders(controller, seq)) await fetchRules()
+        await fetchRules()
+        isUpgrading.value = false
       } catch {
-        try {
-          if (isCurrentUpdateAllProviders(controller, seq)) await fetchRules()
-        } catch {
-          // The original provider update failure is already surfaced by the request interceptor.
-        }
-      } finally {
-        if (isCurrentUpdateAllProviders(controller, seq)) {
-          isUpgrading.value = false
-          updateAllProvidersController = undefined
-        }
+        await fetchRules()
+        isUpgrading.value = false
       }
     }
 
@@ -95,47 +75,24 @@ export default defineComponent({
       })
     })
 
-    onBeforeUnmount(() => {
-      updateAllProvidersController?.abort()
-      updateAllProvidersSeq += 1
-      updateAllProvidersController = undefined
-    })
-
     return () => {
       const tabs = (
-        <div
-          role="tablist"
-          class="tabs-box tabs tabs-xs"
-        >
-          {tabsWithNumbers.value.map(({ type, count }) => {
-            return (
-              <button
-                type="button"
-                role="tab"
-                key={type}
-                aria-selected={rulesTabShow.value === type}
-                class={['tab', rulesTabShow.value === type && 'tab-active']}
-                onClick={() => (rulesTabShow.value = type)}
-              >
-                {t(type)} ({count})
-              </button>
-            )
-          })}
-        </div>
+        <SegmentedControl
+          modelValue={rulesTabShow.value}
+          onUpdate:modelValue={(value) => (rulesTabShow.value = value as RULE_TAB_TYPE)}
+          options={tabsWithNumbers.value.map(({ type, count }) => ({
+            value: type,
+            label: t(type),
+            count,
+          }))}
+        />
       )
       const upgradeAllIcon = rulesTabShow.value === RULE_TAB_TYPE.PROVIDER && (
         <button
-          type="button"
-          class="btn btn-circle btn-sm shrink-0"
-          aria-label={t('updateAllProviders')}
-          disabled={isUpgrading.value}
-          aria-busy={isUpgrading.value}
+          class="btn btn-circle btn-sm"
           onClick={handlerClickUpgradeAllProviders}
         >
-          <ArrowPathIcon
-            class={['h-4 w-4', isUpgrading.value && 'animate-spin']}
-            aria-hidden="true"
-          />
+          <ArrowPathIcon class={['h-4 w-4', isUpgrading.value && 'animate-spin']} />
         </button>
       )
 
@@ -151,15 +108,10 @@ export default defineComponent({
       const settingsModal = (
         <>
           <button
-            type="button"
-            class="btn btn-circle btn-sm shrink-0"
-            aria-label={t('settings')}
+            class={'btn btn-circle btn-sm'}
             onClick={() => (settingsModel.value = true)}
           >
-            <WrenchScrewdriverIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
+            <WrenchScrewdriverIcon class="h-4 w-4" />
           </button>
           <DialogWrapper
             v-model={settingsModel.value}
@@ -172,7 +124,6 @@ export default defineComponent({
                   <input
                     class="toggle toggle-sm"
                     type="checkbox"
-                    aria-label={t('displaySelectedNode')}
                     v-model={displayNowNodeInRule.value}
                   />
                 </div>
@@ -181,7 +132,6 @@ export default defineComponent({
                   <input
                     class="toggle toggle-sm"
                     type="checkbox"
-                    aria-label={t('displayLatencyNumber')}
                     v-model={displayLatencyInRule.value}
                   />
                 </div>
@@ -190,7 +140,6 @@ export default defineComponent({
                   <input
                     class="toggle toggle-sm"
                     type="checkbox"
-                    aria-label={t('disconnectOnRuleDisable')}
                     v-model={disconnectOnRuleDisable.value}
                   />
                 </div>
