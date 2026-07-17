@@ -49,6 +49,7 @@ import CtrlsBar from '../common/CtrlsBar.vue'
 import DialogWrapper from '../common/DialogWrapper.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
 import TextInput from '../common/TextInput.vue'
+import FolderTopBar from '../proxies/folders/FolderTopBar.vue'
 
 export default defineComponent({
   name: 'ProxiesCtrl',
@@ -364,14 +365,14 @@ export default defineComponent({
       )
 
       const content = !isLargeCtrlsBar.value ? (
-        <div class="flex flex-col gap-2 p-2">
+        <div class="flex flex-col gap-1.5 p-1.5">
           {hasProviders.value && (
-            <div class="flex gap-2">
+            <div class="flex gap-1.5">
               {tabs}
               {upgradeAllIcon}
             </div>
           )}
-          <div class="flex w-full gap-2">
+          <div class="flex w-full gap-1.5">
             {modeSelect}
             {searchInput}
             {settingsModal}
@@ -380,7 +381,7 @@ export default defineComponent({
           </div>
         </div>
       ) : (
-        <div class="flex gap-2 p-2">
+        <div class="flex gap-1.5 p-1.5">
           {hasProviders.value && tabs}
           {modeSelect}
           <div class="flex flex-1">{searchInput}</div>
@@ -391,7 +392,12 @@ export default defineComponent({
         </div>
       )
 
-      return <CtrlsBar solid={foldersUiVisible.value}>{content}</CtrlsBar>
+      return (
+        <CtrlsBar solid={foldersUiVisible.value}>
+          {content}
+          {foldersUiVisible.value && <FolderTopBar embedded />}
+        </CtrlsBar>
+      )
     }
   },
 })

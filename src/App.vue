@@ -193,8 +193,14 @@ const blurClass = computed(() => {
     return ''
   }
 
-  return `blur-intensity-${blurIntensity.value}`
+  return 'blur-intensity'
 })
+
+const appVariablesStyle = computed(() => ({
+  height: 'var(--app-height, 100dvh)',
+  '--bg-tint': `${dashboardTransparent.value}%`,
+  '--blur-radius': `${blurIntensity.value}px`,
+}))
 
 useKeyboard()
 </script>
@@ -210,7 +216,7 @@ useKeyboard()
         `custom-background-${dashboardTransparent} custom-background bg-cover bg-center`,
       blurClass,
     ]"
-    :style="[backgroundImage, { height: 'var(--app-height, 100dvh)' }]"
+    :style="[backgroundImage, appVariablesStyle]"
   >
     <RouterView />
     <ConfirmDialogHost />

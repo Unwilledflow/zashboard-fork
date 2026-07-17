@@ -1,10 +1,15 @@
 <template>
   <div
-    class="bg-base-100 need-blur fixed top-0 right-0 left-0 z-30 shadow-xs backdrop-blur-xl"
-    :class="[isMiddleScreen ? 'fixed' : 'sticky', { 'md:bg-base-100/50': !solid }]"
+    class="ctrls-bar-shell top-0 right-0 left-0 z-30"
+    :class="isMiddleScreen ? 'fixed' : 'sticky'"
     ref="ctrlsBarRef"
   >
-    <slot></slot>
+    <div
+      class="ctrls-bar need-blur bg-base-100/55 border-base-content/8 mx-3 mt-1.5 overflow-visible rounded-[24px] border shadow-sm md:mx-0 md:mt-0 md:rounded-none md:border-x-0 md:border-t-0"
+      :class="{ 'md:bg-base-100/50': !solid }"
+    >
+      <slot></slot>
+    </div>
   </div>
 </template>
 <script lang="ts" setup>

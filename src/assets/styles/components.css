@@ -404,6 +404,36 @@ div {
     saturate(var(--glass-saturation, 180%)) !important;
 }
 
+.ctrls-bar .ios-segment {
+  padding: 3px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.ctrls-bar .ios-segment-item {
+  padding: 3px 10px !important;
+}
+
+.ctrls-bar .ios-segment-indicator {
+  background: color-mix(in srgb, var(--color-primary) 82%, transparent) !important;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--color-primary-content) 18%, transparent) !important;
+}
+
+.ctrls-bar .btn:not(.btn-primary, .btn-neutral),
+.ctrls-bar .select,
+.ctrls-bar .input {
+  background-color: color-mix(in srgb, var(--color-base-100) 26%, transparent) !important;
+  border-color: color-mix(in srgb, var(--color-base-content) 8%, transparent) !important;
+  box-shadow: none !important;
+}
+
+.ctrls-bar .btn-ghost {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
 .mobile-proxy-modal-panel {
   -webkit-backdrop-filter: blur(8px) saturate(150%) !important;
   backdrop-filter: blur(8px) saturate(150%) !important;
@@ -460,19 +490,17 @@ div {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 46px;
+  min-height: 40px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  border: 0.5px solid color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  border: 0;
   border-radius: 999px;
-  padding: 5px;
-  background: color-mix(in srgb, var(--color-base-100) var(--glass-tint, 78%), transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 16px)))
-    saturate(var(--glass-saturation, 160%));
-  backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 16px)))
-    saturate(var(--glass-saturation, 160%));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 32%, transparent);
+  padding: 4px;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -481,7 +509,7 @@ div {
   display: inline-flex;
   flex: 0 0 auto;
   min-width: max-content;
-  min-height: 36px;
+  min-height: 32px;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -505,7 +533,7 @@ div {
 }
 
 .proxy-folder-manage {
-  width: 36px;
+  width: 32px;
   padding: 0;
 }
 
@@ -555,8 +583,8 @@ div {
 [data-theme='halloween'] .proxy-folder-pillbar__scroller,
 [data-theme='abyss'] .proxy-folder-pillbar__scroller,
 [data-theme='sunset'] .proxy-folder-pillbar__scroller {
-  background: rgb(28 28 30 / 0.34);
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  background: transparent;
+  box-shadow: none;
 }
 
 .bg-primary .latency-tag {

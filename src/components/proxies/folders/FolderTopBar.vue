@@ -1,9 +1,11 @@
 <template>
   <div
     ref="topBarRef"
-    class="proxy-folder-pillbar bg-base-100 md:bg-base-100/80 need-blur border-base-300/50 sticky z-10 flex min-w-0 items-center gap-1 overflow-hidden shadow backdrop-blur-xl transition-all duration-300"
-    :class="isStuck ? 'm-0 rounded-none px-4 pt-2 pb-1.5' : 'mx-3 mt-3 rounded-xl p-1'"
-    :style="{ top: isMiddleScreen ? '-1px' : `${ctrlsBottom - 1}px` }"
+    class="proxy-folder-pillbar bg-base-100/72 need-blur border-base-content/5 shadow-base-content/5 z-10 flex min-w-0 items-center gap-1 overflow-hidden rounded-[22px] border shadow-lg backdrop-blur-xl transition-all duration-300"
+    :class="
+      embedded ? 'mt-1.5 p-0.5' : isStuck ? 'sticky mx-3 mt-2 p-0.5' : 'sticky mx-3 mt-3 p-0.5'
+    "
+    :style="embedded ? undefined : { top: `${Math.max(ctrlsBottom - 1, 0)}px` }"
     @touchstart="disableSwipe = true"
     @touchend="disableSwipe = false"
     @touchcancel="disableSwipe = false"
@@ -73,7 +75,10 @@ import { Cog6ToothIcon } from '@heroicons/vue/24/outline'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FolderItem from './FolderItem.vue'
 import { displayFolderName } from './folderName'
-import { isMiddleScreen } from '@/helper/utils.ts'
+
+defineProps<{
+  embedded?: boolean
+}>()
 
 const foldersSorted = computed(() => [...folders.value].sort((a, b) => a.order - b.order))
 const totalCount = computed(() => proxyGroupList.value.length)
