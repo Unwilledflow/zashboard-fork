@@ -38,7 +38,7 @@
         {{ prettyBytesHelper(downloadTotal) }}/s
       </div>
       <LatencyTag
-        :class="twMerge('bg-base-200/40 hover:bg-base-200/70 z-10')"
+        class="bg-base-200/40 hover:bg-base-200/70 z-10"
         :loading="isLatencyTesting"
         :name="proxyGroup.now"
         :group-name="proxyGroup.name"
@@ -62,7 +62,6 @@ import { prettyBytesHelper } from '@/helper/utils'
 import { getConnectionChains } from '@/helper'
 import { activeConnections } from '@/store/connections'
 import { manageHiddenGroup, twoColumnProxyGroup } from '@/store/settings'
-import { twMerge } from 'tailwind-merge'
 import { computed } from 'vue'
 import VisibilityToggle from '../common/VisibilityToggle.vue'
 import LatencyTag from './LatencyTag.vue'

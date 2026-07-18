@@ -7,15 +7,12 @@
   >
     <div
       v-if="modalMode"
-      class="fixed inset-0 z-40 overflow-hidden bg-transparent backdrop-blur-sm"
+      class="mobile-proxy-modal-backdrop glass-backdrop fixed inset-0 z-40 overflow-hidden"
     />
     <div
-      class="base-container absolute flex flex-col gap-2 overflow-hidden p-2 transition-[width,transform,max-height] duration-200 ease-out will-change-transform"
-      :class="modalMode && blurIntensity < 5 && 'backdrop-blur-sm!'"
+      class="mobile-proxy-modal-panel base-container glass-panel absolute flex flex-col gap-2 overflow-hidden p-2"
       :style="cardStyle"
       @contextmenu.prevent.stop="handlerLatencyTest"
-      @transitionend="handlerTransitionEnd"
-      ref="cardRef"
     >
       <ProxyGroupHeaderForMobile
         :name="name"
@@ -27,11 +24,11 @@
 
       <div
         v-if="displayContent"
-        class="will-change-opacity max-h-108 overflow-y-auto overscroll-contain transition-opacity duration-200 ease-out"
+        class="smooth-scroll-container max-h-108 overflow-y-auto overscroll-contain"
         :class="[PROXIES_PARENT_CLASS]"
+        :data-expanded-ready="expandedContentReady ? 'true' : 'false'"
         :style="{
-          width: 'calc(100vw - 2.5rem)',
-          opacity: contentOpacity,
+          width: 'var(--expanded-content-width, calc(100vw - 2.5rem))',
           contain: 'layout style paint',
         }"
       >
@@ -40,6 +37,7 @@
           :name="name"
           :now="proxyGroup.now"
           :render-proxies="renderProxies"
+          :nested-scroll-surface="true"
         />
       </div>
     </div>
@@ -47,14 +45,13 @@
 </template>
 
 <script setup lang="ts">
-import { useBounceOnVisible } from '@/composables/bouncein'
+import { proxyGroupLatencyTest, proxyMap } from '@/assembly/proxies'
+import { dockTop } from '@/composables/paddingViews'
 import { disableProxiesPageScroll } from '@/composables/proxies'
 import { useRenderProxyList } from '@/composables/renderProxies'
 import { PROXIES_PARENT_CLASS } from '@/helper/utils'
-import { proxyGroupLatencyTest } from '@/assembly/proxies'
-import { proxyMap } from '@/assembly/proxies'
-import { blurIntensity, groupProxiesByProvider } from '@/store/settings'
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { groupProxiesByProvider } from '@/store/settings'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import ProxiesByProvider from './ProxiesByProvider.vue'
 import ProxiesContent from './ProxiesContent.vue'
 import ProxyGroupHeaderForMobile from './ProxyGroupHeaderForMobile.vue'
@@ -69,11 +66,8 @@ const isLatencyTesting = ref(false)
 
 const modalMode = ref(false)
 const displayContent = ref(false)
-const showAllContent = ref(modalMode.value)
-const contentOpacity = ref(0)
-
-const cardWrapperRef = ref()
-const cardRef = ref()
+const expandedContentReady = ref(false)
+const cardWrapperRef = ref<HTMLElement | null>(null)
 
 const INIT_STYLE = {
   width: '100%',
@@ -85,35 +79,83 @@ const INIT_STYLE = {
   zIndex: 1,
   transform: 'translate3d(0, 0, 0) scale(1)',
 }
-const cardStyle = ref<Record<string, string | number>>({
-  ...INIT_STYLE,
-})
+const cardStyle = ref<Record<string, string | number>>({ ...INIT_STYLE })
+
+let calcStyleFrame: number | undefined
+let expandedReadyFrame: number | undefined
+let viewportListenerCleanup: (() => void) | undefined
+let isComponentAlive = true
+
+const clearExpandedReadyFrame = () => {
+  if (expandedReadyFrame === undefined) return
+  cancelAnimationFrame(expandedReadyFrame)
+  expandedReadyFrame = undefined
+}
+
+const queueExpandedContentReady = () => {
+  clearExpandedReadyFrame()
+  expandedContentReady.value = false
+  expandedReadyFrame = requestAnimationFrame(() => {
+    expandedReadyFrame = requestAnimationFrame(() => {
+      expandedReadyFrame = undefined
+      if (!isComponentAlive || !modalMode.value || !displayContent.value) return
+      expandedContentReady.value = true
+    })
+  })
+}
+
+const getViewportBounds = () => {
+  const viewport = window.visualViewport
+  const height = viewport?.height ?? window.innerHeight
+  const width = viewport?.width ?? window.innerWidth
+  const top = viewport?.offsetTop ?? 0
+  const left = viewport?.offsetLeft ?? 0
+
+  return {
+    bottom: top + height,
+    height,
+    left,
+    right: left + width,
+    top,
+    width,
+  }
+}
+
+const getExpandedBottomReserve = () => Math.max(96, dockTop.value + 32)
+
+const clearCalcStyleFrame = () => {
+  if (calcStyleFrame === undefined) return
+  cancelAnimationFrame(calcStyleFrame)
+  calcStyleFrame = undefined
+}
 
 const calcCardStyle = () => {
-  requestAnimationFrame(() => {
-    if (!cardWrapperRef.value) return
+  clearCalcStyleFrame()
+  calcStyleFrame = requestAnimationFrame(() => {
+    calcStyleFrame = undefined
+    if (!isComponentAlive || !cardWrapperRef.value) return
 
     if (!modalMode.value) {
-      cardStyle.value = {
-        ...cardStyle.value,
-        width: '100%',
-        maxHeight: '100%',
-        transform: 'translate3d(0, 0, 0) scale(1)',
-        zIndex: 50,
-      }
+      cardStyle.value = { ...INIT_STYLE }
       return
     }
 
     const manyProxies = renderProxies.value.length > 4
-    const { left, top, bottom } = cardWrapperRef.value.getBoundingClientRect()
-    const { innerHeight, innerWidth } = window
-
-    const minSafeArea = innerHeight * 0.15
-    const baseLine = innerHeight * 0.2
-    const maxSafeArea = innerHeight * 0.3
-
-    const isLeft = left < innerWidth / 3
-    const isTop = (top + bottom) * 0.5 < innerHeight * (manyProxies ? 0.7 : 0.5)
+    const { left, top, right, bottom } = cardWrapperRef.value.getBoundingClientRect()
+    const viewport = getViewportBounds()
+    const viewportHeight = viewport.height
+    const viewportWidth = viewport.width
+    const minSafeArea = viewportHeight * 0.15
+    const baseLine = viewportHeight * 0.2
+    const maxSafeArea = viewportHeight * 0.3
+    const minSafeTop = viewport.top + minSafeArea
+    const maxSafeTop = viewport.top + maxSafeArea
+    const topBaseLine = viewport.top + baseLine
+    const minSafeBottom = viewport.bottom - minSafeArea
+    const maxSafeBottom = viewport.bottom - maxSafeArea
+    const bottomBaseLine = viewport.bottom - baseLine
+    const isLeft = left < viewport.left + viewportWidth / 3
+    const isTop = (top + bottom) * 0.5 < viewport.top + viewportHeight * (manyProxies ? 0.7 : 0.5)
     const transformOrigin = isLeft
       ? isTop
         ? 'top left'
@@ -124,29 +166,37 @@ const calcCardStyle = () => {
     const positionKeyX = isLeft ? 'left' : 'right'
     const positionKeyY = isTop ? 'top' : 'bottom'
 
+    const horizontalMargin = 12
+    const transformValueX = isLeft
+      ? viewport.left + horizontalMargin - left
+      : viewport.right - horizontalMargin - right
     let transformValueY = 0
     let verticalOffset = 0
 
     if (isTop) {
-      if (top < minSafeArea || (top > maxSafeArea && manyProxies)) {
-        transformValueY = baseLine - top
+      if (top < minSafeTop || (top > maxSafeTop && manyProxies)) {
+        transformValueY = topBaseLine - top
       }
-      verticalOffset = top + transformValueY
+      verticalOffset = top + transformValueY - viewport.top
     } else {
-      const minSafeBottom = innerHeight - minSafeArea
-      const maxSafeBottom = innerHeight - maxSafeArea
-      const baseLineBottom = innerHeight - baseLine
-
       if (bottom > minSafeBottom || (bottom < maxSafeBottom && manyProxies)) {
-        transformValueY = baseLineBottom - bottom
+        transformValueY = bottomBaseLine - bottom
       }
-      verticalOffset = innerHeight - bottom - transformValueY
+      verticalOffset = viewport.bottom - bottom - transformValueY
     }
 
+    const maxHeight = Math.max(
+      0,
+      viewportHeight - Math.max(0, verticalOffset) - getExpandedBottomReserve(),
+    )
+    const expandedWidth = Math.max(0, viewportWidth - horizontalMargin * 2)
+    const expandedContentWidth = Math.max(0, expandedWidth - 16)
+
     cardStyle.value = {
-      width: 'calc(100vw - 1.5rem)',
-      maxHeight: `${innerHeight - verticalOffset - 112}px`,
-      transform: `translate3d(0, ${transformValueY}px, 0) scale(1)`,
+      '--expanded-content-width': `${expandedContentWidth}px`,
+      width: `${expandedWidth}px`,
+      maxHeight: `${maxHeight}px`,
+      transform: `translate3d(${transformValueX}px, ${transformValueY}px, 0) scale(1)`,
       transformOrigin,
       zIndex: 50,
       [positionKeyY]: 0,
@@ -155,34 +205,59 @@ const calcCardStyle = () => {
   })
 }
 
-const handlerTransitionEnd = (e: TransitionEvent) => {
-  if (e.propertyName !== 'width') return
+const clearViewportListeners = () => {
+  viewportListenerCleanup?.()
+  viewportListenerCleanup = undefined
+}
 
-  if (modalMode.value) {
-    contentOpacity.value = 1
-    showAllContent.value = true
-  } else {
-    displayContent.value = false
+const attachViewportListeners = () => {
+  if (viewportListenerCleanup) return
 
-    nextTick(() => {
-      cardStyle.value = {
-        ...INIT_STYLE,
-      }
-    })
+  const viewport = window.visualViewport
+  const handler = () => {
+    if (modalMode.value) calcCardStyle()
+  }
+
+  window.addEventListener('resize', handler, { passive: true })
+  window.addEventListener('orientationchange', handler, { passive: true })
+  viewport?.addEventListener('resize', handler, { passive: true })
+  viewport?.addEventListener('scroll', handler, { passive: true })
+
+  viewportListenerCleanup = () => {
+    window.removeEventListener('resize', handler)
+    window.removeEventListener('orientationchange', handler)
+    viewport?.removeEventListener('resize', handler)
+    viewport?.removeEventListener('scroll', handler)
   }
 }
 
-const handlerGroupClick = async () => {
-  modalMode.value = !modalMode.value
-  disableProxiesPageScroll.value = modalMode.value
+const settleExpandedState = () => {
+  if (!isComponentAlive) return
 
   if (modalMode.value) {
     displayContent.value = true
+    nextTick(queueExpandedContentReady)
+    return
   }
-  showAllContent.value = false
-  contentOpacity.value = 0
 
-  calcCardStyle()
+  displayContent.value = false
+  expandedContentReady.value = false
+  clearExpandedReadyFrame()
+  clearCalcStyleFrame()
+  cardStyle.value = { ...INIT_STYLE }
+}
+
+const handlerGroupClick = () => {
+  modalMode.value = !modalMode.value
+  disableProxiesPageScroll.value = modalMode.value
+
+  if (modalMode.value) attachViewportListeners()
+  else clearViewportListeners()
+
+  expandedContentReady.value = false
+  clearExpandedReadyFrame()
+  if (modalMode.value) calcCardStyle()
+  settleExpandedState()
 }
 
 const handlerLatencyTest = async () => {
@@ -191,17 +266,20 @@ const handlerLatencyTest = async () => {
   isLatencyTesting.value = true
   try {
     await proxyGroupLatencyTest(props.name)
-    isLatencyTesting.value = false
-  } catch {
+  } finally {
     isLatencyTesting.value = false
   }
 }
 
-onUnmounted(() => {
-  if (modalMode.value) {
-    disableProxiesPageScroll.value = false
-  }
+watch(dockTop, () => {
+  if (modalMode.value) calcCardStyle()
 })
 
-useBounceOnVisible(cardRef)
+onUnmounted(() => {
+  isComponentAlive = false
+  clearCalcStyleFrame()
+  clearExpandedReadyFrame()
+  clearViewportListeners()
+  if (modalMode.value) disableProxiesPageScroll.value = false
+})
 </script>

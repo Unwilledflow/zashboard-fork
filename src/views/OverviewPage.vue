@@ -1,6 +1,8 @@
 <template>
   <div
-    class="h-full overflow-x-hidden overflow-y-auto"
+    class="smooth-scroll-container h-full overflow-x-hidden overflow-y-auto"
+    data-route-root="overview"
+    data-scroll-root="true"
     :style="padding"
   >
     <OverviewCtrl />

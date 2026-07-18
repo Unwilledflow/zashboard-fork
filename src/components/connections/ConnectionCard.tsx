@@ -44,17 +44,25 @@ export default defineComponent<{
     return () => {
       const conn = props.conn
       const chains = getConnectionChains(conn)
+      const filter = connectionFilter.value
+      const hideCloseAction = connectionTabShow.value === CONNECTION_TAB_TYPE.CLOSED
       const displayOptions = {
         mode: 'card' as const,
         proxyChainDirection: proxyChainDirection.value,
         showFullProxyChain: showFullProxyChain.value,
       }
-      const highlightedText = (key: CONNECTIONS_TABLE_ACCESSOR_KEY) => (
-        <HighlightText
-          text={getConnectionDisplayValue(conn, key, displayOptions)}
-          filter={connectionFilter.value}
-        />
-      )
+      const highlightedText = (key: CONNECTIONS_TABLE_ACCESSOR_KEY) => {
+        const text = getConnectionDisplayValue(conn, key, displayOptions)
+
+        return filter ? (
+          <HighlightText
+            text={text}
+            filter={filter}
+          />
+        ) : (
+          text
+        )
+      }
       const componentMap: Record<CONNECTIONS_TABLE_ACCESSOR_KEY, () => JSX.Element> = {
         [CONNECTIONS_TABLE_ACCESSOR_KEY.Host]: () => (
           <span class="text-main w-80 grow truncate">
@@ -117,7 +125,7 @@ export default defineComponent<{
             {
               <ProxyName
                 name={last(chains)!}
-                filter={connectionFilter.value}
+                filter={filter}
               />
             }
             {last(chains) !== first(chains) && (
@@ -126,7 +134,7 @@ export default defineComponent<{
                 {
                   <ProxyName
                     name={first(chains)!}
-                    filter={connectionFilter.value}
+                    filter={filter}
                   />
                 }
               </>
@@ -230,21 +238,20 @@ export default defineComponent<{
       return (
         <div
           class={[
-            'scroller-item text-base-content/65 flex cursor-pointer flex-col gap-1 px-3 py-2',
+            'connection-row scroller-item text-base-content/65 flex cursor-pointer flex-col gap-1 px-3 py-2',
           ]}
           onClick={() => handlerInfo(conn)}
         >
-          {connectionCardLines.value.map((line) => (
-            <div class="flex h-5 items-center gap-1 text-sm">
-              {line
-                .filter(
-                  (key) =>
-                    key !== CONNECTIONS_TABLE_ACCESSOR_KEY.Close ||
-                    connectionTabShow.value !== CONNECTION_TAB_TYPE.CLOSED,
-                )
-                .map((key) => {
-                  return componentMap[key]()
-                })}
+          {connectionCardLines.value.map((line, lineIndex) => (
+            <div
+              key={lineIndex}
+              class="flex h-5 items-center gap-1 text-sm"
+            >
+              {line.map((key) => {
+                if (key === CONNECTIONS_TABLE_ACCESSOR_KEY.Close && hideCloseAction) return null
+
+                return componentMap[key]()
+              })}
             </div>
           ))}
         </div>

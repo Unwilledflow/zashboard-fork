@@ -5,7 +5,7 @@
   >
     <FolderManagerPanel v-if="foldersUiVisible && folderManagerOpen" />
     <div
-      class="max-md:scrollbar-hidden relative h-full min-w-0 flex-1"
+      class="smooth-scroll-container max-md:scrollbar-hidden relative h-full min-w-0 flex-1 overscroll-contain"
       :class="disableProxiesPageScroll ? 'overflow-y-hidden' : 'overflow-y-scroll'"
       :style="scrollPaddingStyle"
       id="proxies-scrollable-page"
@@ -47,7 +47,6 @@
 
 <script setup lang="ts">
 import ProxiesCtrl from '@/components/controls/ProxiesCtrl'
-import FolderManagerPanel from '@/components/proxies/folders/FolderManagerPanel.vue'
 import ProxyGroup from '@/components/proxies/ProxyGroup.vue'
 import ProxyGroupForMobile from '@/components/proxies/ProxyGroupForMobile.vue'
 import ProxyProvider from '@/components/proxies/ProxyProvider.vue'
@@ -65,7 +64,11 @@ import { proxiesTabShow } from '@/assembly/proxies'
 import { disableProxiesPageTextSelect, twoColumnProxyGroup } from '@/store/settings'
 import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxyFolders'
 import { useSessionStorage } from '@vueuse/core'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+
+const FolderManagerPanel = defineAsyncComponent(
+  () => import('@/components/proxies/folders/FolderManagerPanel.vue'),
+)
 
 const { paddingTop, paddingBottom } = usePaddingForViews({
   offsetTop: 0,

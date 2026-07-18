@@ -10,6 +10,7 @@ const props = defineProps<{
   name: string
   now: string
   renderProxies: string[]
+  nestedScrollSurface?: boolean
 }>()
 
 const groupedProxies = computed(() => groupProxiesByProviderName(props.renderProxies))
@@ -57,7 +58,7 @@ const truncatedProxies = computed(() => {
       >
         {{ providerName }}
       </p>
-      <ProxyNodeGrid>
+      <ProxyNodeGrid :nested-scroll-surface="nestedScrollSurface">
         <ProxyNodeCard
           v-for="node in proxies"
           :key="node"

@@ -17,7 +17,7 @@
   <VirtualScroller
     v-else
     :data="renderConnections"
-    :overscan="16"
+    :overscan="4"
     :size="size"
   >
     <template v-slot="{ item }: { item: Connection }">

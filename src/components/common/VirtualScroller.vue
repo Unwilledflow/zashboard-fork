@@ -76,7 +76,7 @@ const props = withDefaults(
   {
     data: () => [],
     size: 64,
-    overscan: 24,
+    overscan: 8,
     contentClass: '',
     dynamicSize: false,
   },

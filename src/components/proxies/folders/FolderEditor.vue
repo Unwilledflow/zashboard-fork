@@ -6,9 +6,14 @@
     <div class="flex items-center gap-2">
       <button
         class="btn btn-circle btn-ghost btn-xs"
+        :aria-label="$t('back')"
+        :title="$t('back')"
         @click="$emit('close')"
       >
-        <ArrowLeftIcon class="h-4 w-4" />
+        <ArrowLeftIcon
+          class="h-4 w-4"
+          aria-hidden="true"
+        />
       </button>
       <input
         class="input input-sm input-bordered flex-1"
@@ -19,9 +24,13 @@
       <button
         class="btn btn-circle btn-ghost btn-xs text-error"
         @click="onDelete"
+        :aria-label="$t('delete')"
         :title="$t('delete')"
       >
-        <TrashIcon class="h-4 w-4" />
+        <TrashIcon
+          class="h-4 w-4"
+          aria-hidden="true"
+        />
       </button>
     </div>
 

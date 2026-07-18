@@ -282,12 +282,16 @@ const getLatestBuiltCssFile = async () => {
   const cssFiles = await Promise.all(
     entries
       .filter((entry) => /^index-.*\.css$/.test(entry))
-      .map(async (entry) => ({
-        name: entry,
-        mtimeMs: (await stat(join(root, 'assets', entry))).mtimeMs,
-      })),
+      .map(async (entry) => {
+        const fileStat = await stat(join(root, 'assets', entry))
+        return {
+          name: entry,
+          mtimeMs: fileStat.mtimeMs,
+          size: fileStat.size,
+        }
+      }),
   )
-  const latest = cssFiles.sort((a, b) => b.mtimeMs - a.mtimeMs)[0]
+  const latest = cssFiles.sort((a, b) => b.size - a.size || b.mtimeMs - a.mtimeMs)[0]
 
   if (!latest) fail('Built index CSS file is missing; run npm run build first')
 
@@ -326,6 +330,22 @@ const assertCurrentSourceChecks = (sources) => {
     collapseCard: sources.collapseCard,
     virtualScroller: sources.virtualScroller,
   })) {
+    assertIncludes(source, 'smooth-scroll-container', `${key} does not use smooth-scroll-container`)
+  }
+  for (const [key, source, routeName] of [
+    ['overviewPage', sources.overviewPage, 'overview'],
+    ['settingsPage', sources.settingsPage, 'settings'],
+  ]) {
+    assertIncludes(
+      source,
+      `data-route-root="${routeName}"`,
+      `${key} is missing its stable route-root verification hook`,
+    )
+    assertIncludes(
+      source,
+      'data-scroll-root="true"',
+      `${key} is missing its actual scroll-root verification hook`,
+    )
     assertIncludes(source, 'smooth-scroll-container', `${key} does not use smooth-scroll-container`)
   }
 
@@ -494,6 +514,26 @@ const assertCurrentSourceChecks = (sources) => {
     'role="tab"',
     'SegmentedControl no longer exposes tab roles for proxy tabs',
   )
+  for (const [pattern, message] of [
+    [':aria-selected="modelValue === opt.value"', 'SegmentedControl lost selected tab semantics'],
+    [':tabindex="modelValue === opt.value ? 0 : -1"', 'SegmentedControl lost roving tab stops'],
+    ['@keydown="handleKeydown($event, index)"', 'SegmentedControl lost keyboard handling'],
+    ["event.key === 'ArrowRight'", 'SegmentedControl lost arrow-key navigation'],
+    ["event.key === 'Home'", 'SegmentedControl lost Home-key navigation'],
+    ["event.key === 'End'", 'SegmentedControl lost End-key navigation'],
+  ]) {
+    assertIncludes(sources.segmentedControl, pattern, message)
+  }
+  assertIncludes(
+    sources.scrollVerify,
+    'const runConfiguredAppSegmentedControlKeyboardCheck = async (send) => {',
+    'Scroll verifier no longer exercises the real segmented control with keyboard input',
+  )
+  assertIncludes(
+    sources.scrollVerify,
+    'unexpectedStructuralChanges',
+    'Scroll verifier no longer records unexpected structural changes independently',
+  )
   assertIncludes(
     sources.proxiesCtrl,
     'count,',
@@ -538,7 +578,11 @@ const assertCurrentSourceChecks = (sources) => {
   if (/route-enter-left|route-enter-right|route-enter-fade/.test(sources.motionCss)) {
     fail('Route enter slide/fade animation classes are still present')
   }
-  if (/shouldAnimateSwipe|isTransitionLocked|transitionLockTimer|DRAG_FOLLOW_RATIO/.test(sources.swipe)) {
+  if (
+    /shouldAnimateSwipe|isTransitionLocked|transitionLockTimer|DRAG_FOLLOW_RATIO/.test(
+      sources.swipe,
+    )
+  ) {
     fail('Swipe still carries route drag animation or transition-lock state')
   }
 
@@ -1149,7 +1193,11 @@ const assertSourceChecks = async () => {
   ) {
     fail('Swipe still animates route drag follow transforms')
   }
-  if (/shouldAnimateSwipe|isTransitionLocked|transitionLockTimer|DRAG_FOLLOW_RATIO/.test(sources.swipe)) {
+  if (
+    /shouldAnimateSwipe|isTransitionLocked|transitionLockTimer|DRAG_FOLLOW_RATIO/.test(
+      sources.swipe,
+    )
+  ) {
     fail('Swipe still carries route drag animation or transition-lock state')
   }
   if (/requestAnimationFrame\(|style\.setProperty\('--route-drag-x'/.test(sources.swipe)) {
@@ -1237,7 +1285,11 @@ const assertSourceChecks = async () => {
     'const available = countAvailableProxies(filtered, getLatency)',
     'Render proxies no longer reuses the lazy latency getter for visible availability counts',
   )
-  if (/renderListEnabled \? sortProxies|renderListEnabled\s*\?\s*sortProxies/.test(sources.renderProxies)) {
+  if (
+    /renderListEnabled \? sortProxies|renderListEnabled\s*\?\s*sortProxies/.test(
+      sources.renderProxies,
+    )
+  ) {
     fail('Render proxies still branches sorting instead of returning before disabled work')
   }
   assertIncludes(
@@ -1834,7 +1886,9 @@ const assertSourceChecks = async () => {
     'Connection cards no longer render proxy chains as plain text when the search filter is empty',
   )
   if (!/if \(!filter\) \{[\s\S]*getConnectionRenderedChains/.test(sources.connectionCard)) {
-    fail('Connection cards no-filter proxy chain fast path no longer runs before ProxyName rendering')
+    fail(
+      'Connection cards no-filter proxy chain fast path no longer runs before ProxyName rendering',
+    )
   }
   if (sources.connectionCard.includes('useBounceOnVisible')) {
     fail('Connection cards still initialize scroll-triggered animation work')
@@ -2887,7 +2941,81 @@ const runEdgeCdpAppCheck = async (
           ...hit,
         };
       };
-      const readRouteSmoothScrollSurface = async (name, hash) => {
+      const readRouteRootMetrics = (routeRoot) => {
+        const rect = routeRoot.getBoundingClientRect();
+        const style = getComputedStyle(routeRoot);
+        const intersectionWidth = Math.max(
+          0,
+          Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0),
+        );
+        const intersectionHeight = Math.max(
+          0,
+          Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0),
+        );
+        const visibleWidth = Math.min(rect.width, window.innerWidth);
+        const visibleHeight = Math.min(rect.height, window.innerHeight);
+        const hiddenAncestors = [];
+        let minAncestorOpacity = 1;
+        let current = routeRoot;
+
+        while (current) {
+          const currentStyle = getComputedStyle(current);
+          const opacity = Number.parseFloat(currentStyle.opacity || '1');
+          minAncestorOpacity = Math.min(minAncestorOpacity, Number.isFinite(opacity) ? opacity : 1);
+          if (
+            currentStyle.display === 'none' ||
+            currentStyle.visibility === 'hidden' ||
+            currentStyle.visibility === 'collapse' ||
+            current.getAttribute('aria-hidden') === 'true' ||
+            current.hidden ||
+            opacity <= 0.01
+          ) {
+            hiddenAncestors.push({
+              tag: current.tagName,
+              className: typeof current.className === 'string' ? current.className : '',
+              display: currentStyle.display,
+              visibility: currentStyle.visibility,
+              opacity,
+              ariaHidden: current.getAttribute('aria-hidden') || '',
+              hidden: current.hidden,
+            });
+          }
+          current = current.parentElement;
+        }
+
+        const widthCoverage = visibleWidth > 0 ? intersectionWidth / visibleWidth : 0;
+        const heightCoverage = visibleHeight > 0 ? intersectionHeight / visibleHeight : 0;
+
+        return {
+          rect: {
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+            left: rect.left,
+            width: rect.width,
+            height: rect.height,
+          },
+          intersection: {
+            width: intersectionWidth,
+            height: intersectionHeight,
+            widthCoverage,
+            heightCoverage,
+          },
+          display: style.display,
+          visibility: style.visibility,
+          opacity: Number.parseFloat(style.opacity || '1'),
+          minAncestorOpacity,
+          hiddenAncestors,
+          overflowY: style.overflowY,
+          touchAction: style.touchAction,
+          overscrollBehaviorY: style.overscrollBehaviorY,
+          webkitOverflowScrolling: style.webkitOverflowScrolling || '',
+          scrollHeight: routeRoot.scrollHeight,
+          clientHeight: routeRoot.clientHeight,
+          connected: routeRoot.isConnected,
+        };
+      };
+      const readRouteSmoothScrollSurface = async (name, hash, routeRootSelector) => {
         const button = Array.from(document.querySelectorAll('.dock-button')).find(
           (item) => item.getAttribute('aria-label') === name,
         );
@@ -2897,26 +3025,86 @@ const runEdgeCdpAppCheck = async (
           await waitFor(() => location.hash.includes(hash), name + ' hash navigation', 5000);
         }
         await waitForSettledFrames();
-        const scroll = await waitFor(
+        let stableFrames = 0;
+        let previousMetrics = null;
+        const routeSurface = await waitFor(
           () => {
-            const surfaces = Array.from(document.querySelectorAll('.smooth-scroll-container'));
-            const surface = surfaces.at(-1);
-            if (!surface) return null;
-            if (!surface.isConnected) return null;
-            const rect = surface.getBoundingClientRect();
-            const style = getComputedStyle(surface);
-            if (rect.height < 300 || style.touchAction !== 'pan-y' || style.overscrollBehaviorY !== 'contain') {
+            const routeRoot = document.querySelector(routeRootSelector);
+            if (!routeRoot?.isConnected) {
+              stableFrames = 0;
+              previousMetrics = null;
               return null;
             }
-            return surface;
+            const metrics = readRouteRootMetrics(routeRoot);
+            const expectedWidth = Math.min(240, window.innerWidth * 0.6);
+            const visible =
+              metrics.connected &&
+              metrics.rect.width >= expectedWidth &&
+              metrics.rect.height >= 300 &&
+              metrics.intersection.widthCoverage >= 0.9 &&
+              metrics.intersection.heightCoverage >= 0.8 &&
+              metrics.hiddenAncestors.length === 0 &&
+              metrics.opacity >= 0.99 &&
+              metrics.minAncestorOpacity >= 0.99;
+            const configured =
+              (metrics.overflowY === 'auto' || metrics.overflowY === 'scroll') &&
+              metrics.touchAction === 'pan-y' &&
+              metrics.overscrollBehaviorY === 'contain' &&
+              metrics.scrollHeight > metrics.clientHeight + 32;
+            const stable = Boolean(
+              previousMetrics &&
+                previousMetrics.routeRoot === routeRoot &&
+                Math.abs(previousMetrics.rect.top - metrics.rect.top) <= 0.5 &&
+                Math.abs(previousMetrics.rect.left - metrics.rect.left) <= 0.5 &&
+                Math.abs(previousMetrics.rect.width - metrics.rect.width) <= 0.5 &&
+                Math.abs(previousMetrics.rect.height - metrics.rect.height) <= 0.5 &&
+                Math.abs(previousMetrics.opacity - metrics.opacity) <= 0.01 &&
+                Math.abs(previousMetrics.minAncestorOpacity - metrics.minAncestorOpacity) <= 0.01 &&
+                previousMetrics.scrollHeight === metrics.scrollHeight &&
+                previousMetrics.clientHeight === metrics.clientHeight,
+            );
+            previousMetrics = {
+              routeRoot,
+              rect: metrics.rect,
+              opacity: metrics.opacity,
+              minAncestorOpacity: metrics.minAncestorOpacity,
+              scrollHeight: metrics.scrollHeight,
+              clientHeight: metrics.clientHeight,
+            };
+            stableFrames = visible && configured ? (stable ? stableFrames + 1 : 1) : 0;
+
+            if (!visible || !configured || stableFrames < 3) {
+              return null;
+            }
+            return { routeRoot, metrics, stableFrames };
           },
           name + ' smooth scroll surface',
-          5000,
+          8000,
         );
         await waitForSettledFrames();
 
-        const scrollStyle = getComputedStyle(scroll);
-        const scrollRect = scroll.getBoundingClientRect();
+        const { routeRoot } = routeSurface;
+        const originalScrollTop = routeRoot.scrollTop;
+        routeRoot.scrollTop = 0;
+        await waitForSettledFrames();
+        const beforeScrollTop = routeRoot.scrollTop;
+        const maxScrollTop = Math.max(0, routeRoot.scrollHeight - routeRoot.clientHeight);
+        const probeTarget = Math.min(
+          maxScrollTop,
+          Math.max(48, Math.round(routeRoot.clientHeight * 0.25)),
+        );
+        routeRoot.scrollTop = probeTarget;
+        await waitFor(
+          () => routeRoot.isConnected && routeRoot.scrollTop > beforeScrollTop + 1,
+          name + ' actual scroll root movement',
+          2000,
+        );
+        await waitForSettledFrames();
+        const afterScrollTop = routeRoot.scrollTop;
+        routeRoot.scrollTop = Math.min(originalScrollTop, maxScrollTop);
+        await waitForSettledFrames();
+
+        const finalMetrics = readRouteRootMetrics(routeRoot);
         const dockShell = document.querySelector('.dock-shell');
         const dockRect = dockShell?.getBoundingClientRect();
         const active = document.querySelector('.dock-active');
@@ -2928,15 +3116,36 @@ const runEdgeCdpAppCheck = async (
           activeName: active?.getAttribute('aria-label') || '',
           navigatedByDock: Boolean(click),
           click,
-          touchAction: scrollStyle.touchAction,
-          overscrollBehaviorY: scrollStyle.overscrollBehaviorY,
-          webkitOverflowScrolling: scrollStyle.webkitOverflowScrolling || '',
-          scrollHeight: scroll.scrollHeight,
-          clientHeight: scroll.clientHeight,
+          routeRootSelector,
+          routeRootConnected: routeRoot.isConnected,
+          routeRootRect: finalMetrics.rect,
+          routeRootVisibility: {
+            intersection: finalMetrics.intersection,
+            opacity: finalMetrics.opacity,
+            minAncestorOpacity: finalMetrics.minAncestorOpacity,
+            hiddenAncestors: finalMetrics.hiddenAncestors,
+            stableFrames: routeSurface.stableFrames,
+          },
+          overflowY: finalMetrics.overflowY,
+          touchAction: finalMetrics.touchAction,
+          overscrollBehaviorY: finalMetrics.overscrollBehaviorY,
+          webkitOverflowScrolling: finalMetrics.webkitOverflowScrolling,
+          scrollHeight: finalMetrics.scrollHeight,
+          clientHeight: finalMetrics.clientHeight,
+          scrollProbe: {
+            beforeScrollTop,
+            targetScrollTop: probeTarget,
+            afterScrollTop,
+            restoredScrollTop: routeRoot.scrollTop,
+            originalScrollTop,
+            moved: afterScrollTop > beforeScrollTop + 1,
+            restored: Math.abs(routeRoot.scrollTop - Math.min(originalScrollTop, maxScrollTop)) <= 1,
+          },
           rect: {
-            top: scrollRect.top,
-            bottom: scrollRect.bottom,
-            height: scrollRect.height,
+            top: finalMetrics.rect.top,
+            bottom: finalMetrics.rect.bottom,
+            height: finalMetrics.rect.height,
+            width: finalMetrics.rect.width,
           },
           dock: dockRect
             ? {
@@ -3101,6 +3310,12 @@ const runEdgeCdpAppCheck = async (
           });
         const readElementMetrics = (element, index) => {
           const rect = element.getBoundingClientRect();
+          const descendants = Array.from(element.querySelectorAll('*'));
+          const virtualWindowElements = descendants.filter(
+            (candidate) =>
+              candidate.matches('.virtual-scroller-window') ||
+              Boolean(candidate.closest('.virtual-scroller-window')),
+          );
 
           return {
             key: makeElementKey(element, index),
@@ -3111,7 +3326,9 @@ const runEdgeCdpAppCheck = async (
             offsetHeight: element.offsetHeight,
             scrollHeight: element.scrollHeight,
             clientHeight: element.clientHeight,
-            childElementCount: element.querySelectorAll('*').length,
+            childElementCount: descendants.length,
+            virtualWindowElementCount: virtualWindowElements.length,
+            nonVirtualElementCount: descendants.length - virtualWindowElements.length,
             rectTop: rect.top,
             rectBottom: rect.bottom,
             rectHeight: rect.height,
@@ -3124,8 +3341,17 @@ const runEdgeCdpAppCheck = async (
           ...Array.from(scroll.querySelectorAll('[data-group-name]')),
           ...Array.from(scroll.querySelectorAll('[data-group-name] > *')),
         ];
+        const readVirtualWindowState = () =>
+          Array.from(scroll.querySelectorAll('.virtual-scroller-window')).map((windowElement, index) => ({
+            key: 'virtual-window:' + index,
+            childElementCount: windowElement.childElementCount,
+            rowIndexes: Array.from(windowElement.children).map(
+              (row) => row.getAttribute('data-index') || '',
+            ),
+          }));
         const beforeElements = collectLayoutElements().map(readElementMetrics);
         const beforeElementByKey = new Map(beforeElements.map((item) => [item.key, item]));
+        const beforeVirtualWindows = readVirtualWindowState();
         const scrollHeightBefore = scroll.scrollHeight;
         const clientHeightBefore = scroll.clientHeight;
         const childElementCountBefore = scroll.querySelectorAll('*').length;
@@ -3201,6 +3427,90 @@ const runEdgeCdpAppCheck = async (
             transferSize: entry.transferSize || 0,
           }));
         const afterElements = collectLayoutElements().map(readElementMetrics);
+        const afterVirtualWindows = readVirtualWindowState();
+        const virtualWindowKeys = new Set([
+          ...beforeVirtualWindows.map((item) => item.key),
+          ...afterVirtualWindows.map((item) => item.key),
+        ]);
+        const virtualWindowChanges = Array.from(virtualWindowKeys)
+          .map((key) => {
+            const before = beforeVirtualWindows.find((item) => item.key === key);
+            const after = afterVirtualWindows.find((item) => item.key === key);
+            if (!before || !after) {
+              return { key, kind: 'virtual-window-mounted', before: before || null, after: after || null };
+            }
+            if (
+              before.childElementCount === after.childElementCount &&
+              before.rowIndexes.join(',') === after.rowIndexes.join(',')
+            ) {
+              return null;
+            }
+            return { key, kind: 'virtual-window-rotation', before, after };
+          })
+          .filter(Boolean);
+        const hasKnownVirtualWindowRotation = virtualWindowChanges.some(
+          (change) => change.kind === 'virtual-window-rotation',
+        );
+        const afterElementKeys = new Set(afterElements.map((item) => item.key));
+        const structuralChanges = [
+          ...virtualWindowChanges.map((change) => ({
+            key: change.key,
+            name: 'virtual-scroller-window',
+            className: 'virtual-scroller-window',
+            kind: change.kind,
+            expectedVirtualWindowRotation: change.kind === 'virtual-window-rotation',
+            beforeChildElementCount: change.before?.childElementCount ?? 0,
+            afterChildElementCount: change.after?.childElementCount ?? 0,
+            beforeRowIndexes: change.before?.rowIndexes ?? [],
+            afterRowIndexes: change.after?.rowIndexes ?? [],
+          })),
+          ...afterElements.map((after) => {
+            const before = beforeElementByKey.get(after.key);
+            if (!before) {
+              return {
+                key: after.key,
+                name: after.name,
+                className: after.className,
+                kind: 'tracked-element-added',
+                expectedVirtualWindowRotation: false,
+              };
+            }
+            const childElementCountDelta = after.childElementCount - before.childElementCount;
+            if (childElementCountDelta === 0) return null;
+            const virtualWindowElementCountDelta =
+              after.virtualWindowElementCount - before.virtualWindowElementCount;
+            const nonVirtualElementCountDelta =
+              after.nonVirtualElementCount - before.nonVirtualElementCount;
+            const expectedVirtualWindowRotation =
+              hasKnownVirtualWindowRotation &&
+              nonVirtualElementCountDelta === 0 &&
+              virtualWindowElementCountDelta === childElementCountDelta;
+            return {
+              key: after.key,
+              name: after.name,
+              className: after.className,
+              kind: 'descendant-count-changed',
+              childElementCountDelta,
+              virtualWindowElementCountDelta,
+              nonVirtualElementCountDelta,
+              expectedVirtualWindowRotation,
+              beforeChildElementCount: before.childElementCount,
+              afterChildElementCount: after.childElementCount,
+            };
+          }),
+          ...beforeElements
+            .filter((before) => !afterElementKeys.has(before.key))
+            .map((before) => ({
+              key: before.key,
+              name: before.name,
+              className: before.className,
+              kind: 'tracked-element-removed',
+              expectedVirtualWindowRotation: false,
+            })),
+        ].filter(Boolean);
+        const unexpectedStructuralChanges = structuralChanges.filter(
+          (change) => !change.expectedVirtualWindowRotation,
+        );
         const layoutChanges = afterElements
           .map((after, index) => {
             const before = beforeElementByKey.get(after.key);
@@ -3218,7 +3528,6 @@ const runEdgeCdpAppCheck = async (
               Math.abs(offsetHeightDelta) < layoutDeltaEpsilon &&
               Math.abs(scrollHeightDelta) < layoutDeltaEpsilon &&
               Math.abs(clientHeightDelta) < layoutDeltaEpsilon &&
-              childElementCountDelta === 0 &&
               Math.abs(rectHeightDelta) < layoutDeltaEpsilon
             ) {
               return null;
@@ -3262,6 +3571,9 @@ const runEdgeCdpAppCheck = async (
           newResources,
           scrollDiagnostics,
           layoutChanges,
+          structuralChanges,
+          unexpectedStructuralChanges,
+          virtualWindowChanges,
         };
       };
       const waitForSettledFrames = () =>
@@ -3540,11 +3852,13 @@ const runEdgeCdpAppCheck = async (
             dockRouteClicks.push(await clickDockRoute(name, hash));
           }
           routeScrollSurfaces = [];
-          for (const [name, hash] of [
-            ['Overview', '#/overview'],
-            ['Settings', '#/settings'],
+          for (const [name, hash, routeRootSelector] of [
+            ['Overview', '#/overview', '[data-route-root="overview"][data-scroll-root="true"]'],
+            ['Settings', '#/settings', '[data-route-root="settings"][data-scroll-root="true"]'],
           ]) {
-            routeScrollSurfaces.push(await readRouteSmoothScrollSurface(name, hash));
+            routeScrollSurfaces.push(
+              await readRouteSmoothScrollSurface(name, hash, routeRootSelector),
+            );
           }
           connectionsScroll = await sampleConnectionsRoute();
           logsScroll = await sampleLogsRoute();
@@ -3705,11 +4019,12 @@ const runEdgeCdpAppCheck = async (
     if (
       parsed.frame.longSamples.length &&
       (parsed.frame.layoutChanges.length ||
+        parsed.frame.unexpectedStructuralChanges.length ||
         parsed.frame.longTasks.length ||
         parsed.frame.newResources.length)
     ) {
       fail(
-        'Configured app long frame samples are coupled to layout, long task, or resource churn',
+        'Configured app long frame samples are coupled to layout, structural, long task, or resource churn',
         parsed,
       )
     }
@@ -3859,8 +4174,21 @@ const runEdgeCdpAppCheck = async (
           !route.actualHash.includes(route.hash) ||
           (route.navigatedByDock && route.activeName !== route.name) ||
           (route.name === 'Settings' && !route.navigatedByDock) ||
+          !route.routeRootConnected ||
+          route.routeRootRect.width < 200 ||
+          route.routeRootRect.height < 300 ||
+          route.routeRootVisibility.hiddenAncestors.length > 0 ||
+          route.routeRootVisibility.opacity < 0.99 ||
+          route.routeRootVisibility.minAncestorOpacity < 0.99 ||
+          route.routeRootVisibility.intersection.widthCoverage < 0.9 ||
+          route.routeRootVisibility.intersection.heightCoverage < 0.8 ||
+          route.routeRootVisibility.stableFrames < 3 ||
+          (route.overflowY !== 'auto' && route.overflowY !== 'scroll') ||
           route.touchAction !== 'pan-y' ||
           route.overscrollBehaviorY !== 'contain' ||
+          route.scrollHeight <= route.clientHeight + 32 ||
+          !route.scrollProbe.moved ||
+          !route.scrollProbe.restored ||
           route.rect.height < 300 ||
           !route.dock ||
           !isExpectedAppDockBounds(route.dock),
@@ -3896,16 +4224,20 @@ const runEdgeCdpAppCheck = async (
         fail('Configured app Connections frame sampling did not collect enough samples', parsed)
       }
       if (parsed.connectionsScroll.frame.p95 > 80 || parsed.connectionsScroll.frame.max > 120) {
-        fail('Configured app Connections scroll frame sample exceeded the smoothness budget', parsed)
+        fail(
+          'Configured app Connections scroll frame sample exceeded the smoothness budget',
+          parsed,
+        )
       }
       if (
         parsed.connectionsScroll.frame.longSamples.length &&
         (parsed.connectionsScroll.frame.layoutChanges.length ||
+          parsed.connectionsScroll.frame.unexpectedStructuralChanges.length ||
           parsed.connectionsScroll.frame.longTasks.length ||
           parsed.connectionsScroll.frame.newResources.length)
       ) {
         fail(
-          'Configured app Connections long frame samples are coupled to layout, long task, or resource churn',
+          'Configured app Connections long frame samples are coupled to layout, structural, long task, or resource churn',
           parsed,
         )
       }
@@ -3942,11 +4274,12 @@ const runEdgeCdpAppCheck = async (
       if (
         parsed.logsScroll.frame.longSamples.length &&
         (parsed.logsScroll.frame.layoutChanges.length ||
+          parsed.logsScroll.frame.unexpectedStructuralChanges.length ||
           parsed.logsScroll.frame.longTasks.length ||
           parsed.logsScroll.frame.newResources.length)
       ) {
         fail(
-          'Configured app Logs long frame samples are coupled to layout, long task, or resource churn',
+          'Configured app Logs long frame samples are coupled to layout, structural, long task, or resource churn',
           parsed,
         )
       }
@@ -3990,6 +4323,9 @@ const runEdgeCdpAppCheck = async (
     const expandedDockAccessibility = expandedMobileGroup
       ? await runConfiguredAppExpandedDockAccessibilityCheck(send)
       : null
+    const segmentedKeyboard = expandedMobileGroup
+      ? null
+      : await runConfiguredAppSegmentedControlKeyboardCheck(send)
     const folderWorkflow =
       !providerGrouped && !expandedMobileGroup
         ? await runConfiguredAppFolderWorkflowCheck(send)
@@ -4050,6 +4386,7 @@ const runEdgeCdpAppCheck = async (
       logsScroll: parsed.logsScroll,
       dock: parsed.dock,
       folderPillbar: parsed.folderPillbar,
+      segmentedKeyboard,
       folderWorkflow,
       labelRects: parsed.labelRects,
       pageKeyboard,
@@ -4129,6 +4466,134 @@ const waitForCdpValue = async (send, expression, label) => {
   )
 }
 
+const runConfiguredAppSegmentedControlKeyboardCheck = async (send) => {
+  const setup = await evaluateCdpValue(
+    send,
+    `(() => {
+      const isVisible = (element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+      };
+      const tablist = Array.from(document.querySelectorAll('.ios-segment[role="tablist"]')).find(
+        (candidate) => isVisible(candidate) && candidate.querySelectorAll('.ios-segment-item[role="tab"]').length >= 2,
+      );
+      const items = tablist ? Array.from(tablist.querySelectorAll('.ios-segment-item[role="tab"]')) : [];
+      const selected = items.filter((item) => item.getAttribute('aria-selected') === 'true');
+      selected[0]?.focus();
+      return {
+        ok:
+          Boolean(tablist) &&
+          items.length >= 2 &&
+          selected.length === 1 &&
+          selected[0] === document.activeElement &&
+          items.filter((item) => item.tabIndex === 0).length === 1,
+        values: items.map((item) => item.getAttribute('data-value') || ''),
+        initialModelValue: selected[0]?.getAttribute('data-value') || '',
+        focusedValue: document.activeElement?.getAttribute('data-value') || '',
+        tabs: items.map((item) => ({
+          value: item.getAttribute('data-value') || '',
+          ariaSelected: item.getAttribute('aria-selected') || '',
+          tabIndex: item.tabIndex,
+        })),
+      };
+    })()`,
+    'configured app segmented control keyboard setup',
+  )
+
+  if (!setup?.ok || setup.values.some((value) => !value)) {
+    fail('Configured app segmented control keyboard setup failed', setup)
+  }
+
+  const readExpectedState = (expectedValue) => `(() => {
+    const isVisible = (element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    };
+    const tablist = Array.from(document.querySelectorAll('.ios-segment[role="tablist"]')).find(
+      (candidate) => isVisible(candidate) && candidate.querySelectorAll('.ios-segment-item[role="tab"]').length >= 2,
+    );
+    const items = tablist ? Array.from(tablist.querySelectorAll('.ios-segment-item[role="tab"]')) : [];
+    const selected = items.filter((item) => item.getAttribute('aria-selected') === 'true');
+    const tabStops = items.filter((item) => item.tabIndex === 0);
+    const modelValue = selected[0]?.getAttribute('data-value') || '';
+    const focusedValue = document.activeElement?.getAttribute('data-value') || '';
+    const expectedValue = ${JSON.stringify(expectedValue)};
+    return {
+      ok:
+        Boolean(tablist) &&
+        selected.length === 1 &&
+        tabStops.length === 1 &&
+        modelValue === expectedValue &&
+        focusedValue === expectedValue &&
+        tabStops[0]?.getAttribute('data-value') === expectedValue &&
+        items.every((item) =>
+          item.getAttribute('data-value') === expectedValue
+            ? item.getAttribute('aria-selected') === 'true' && item.tabIndex === 0
+            : item.getAttribute('aria-selected') === 'false' && item.tabIndex === -1
+        ),
+      expectedValue,
+      modelValue,
+      focusedValue,
+      selectedCount: selected.length,
+      tabStopCount: tabStops.length,
+      tabs: items.map((item) => ({
+        value: item.getAttribute('data-value') || '',
+        ariaSelected: item.getAttribute('aria-selected') || '',
+        tabIndex: item.tabIndex,
+        focused: item === document.activeElement,
+      })),
+    };
+  })()`
+  const runKey = async (key, expectedValue, windowsVirtualKeyCode) => {
+    await dispatchKeyboardKey(send, key, { code: key, windowsVirtualKeyCode })
+    return waitForCdpValue(
+      send,
+      readExpectedState(expectedValue),
+      `configured app segmented control ${key}`,
+    )
+  }
+
+  const firstValue = setup.values[0]
+  const secondValue = setup.values[1]
+  const lastValue = setup.values.at(-1)
+  const home = await runKey('Home', firstValue, 36)
+  const end = await runKey('End', lastValue, 35)
+  const homeAfterEnd = await runKey('Home', firstValue, 36)
+  const arrowRight = await runKey('ArrowRight', secondValue, 39)
+  const arrowLeft = await runKey('ArrowLeft', firstValue, 37)
+
+  if (setup.initialModelValue !== firstValue) {
+    await evaluateCdpValue(
+      send,
+      `(() => {
+        const item = document.querySelector(
+          '.ios-segment-item[role="tab"][data-value=${JSON.stringify(setup.initialModelValue)}]'
+        );
+        item?.click();
+        item?.focus();
+        return { ok: Boolean(item) };
+      })()`,
+      'configured app segmented control restore initial model',
+    )
+    await waitForCdpValue(
+      send,
+      readExpectedState(setup.initialModelValue),
+      'configured app segmented control restored state',
+    )
+  }
+
+  return {
+    setup,
+    home,
+    end,
+    homeAfterEnd,
+    arrowRight,
+    arrowLeft,
+  }
+}
+
 const runConfiguredAppFolderWorkflowCheck = async (send) => {
   const result = await evaluateCdpValue(
     send,
@@ -4192,43 +4657,40 @@ const runConfiguredAppFolderWorkflowCheck = async (send) => {
         () => document.querySelector('footer input.input'),
         'proxy folder create input',
       );
-      const builtinEditButtonsBefore = document.querySelectorAll('[aria-label="Edit folder"]').length;
+      const managerRoot = createInput.closest('footer')?.parentElement;
+      if (!managerRoot) throw new Error('Proxy folder manager root is missing');
+      const builtinEditButtonsBefore = managerRoot.querySelectorAll('[aria-label="Edit folder"]').length;
       setInputValue(createInput, 'Codex QA');
-      click(await waitFor(() => document.querySelector('[aria-label="Create folder"]:not(:disabled)'), 'enabled create folder button'));
+      click(await waitFor(() => managerRoot.querySelector('[aria-label="Create folder"]:not(:disabled)'), 'enabled create folder button'));
 
       const editorInput = await waitFor(
         () => {
-          const input = document.querySelector('.input.input-sm.input-bordered.flex-1');
+          const input = managerRoot.querySelector('.input.input-sm.input-bordered.flex-1');
           return input?.value === 'Codex QA' ? input : null;
         },
         'created proxy folder editor',
       );
-      const deleteButtonVisible = Boolean(document.querySelector('[aria-label="Delete"]'));
-      const groupSelect = await waitFor(
-        () => Array.from(document.querySelectorAll('select')).find((select) =>
-          Array.from(select.options).some((option) => option.value === 'Group 01')
+      const deleteButtonVisible = Boolean(managerRoot.querySelector('[aria-label="Delete"]'));
+      const groupLabel = await waitFor(
+        () => Array.from(managerRoot.querySelectorAll('label')).find((label) =>
+          normalize(label.textContent || '') === 'Group 01'
         ),
-        'manual node group select',
+        'manual group checkbox label',
       );
-      groupSelect.value = 'Group 01';
-      groupSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      const groupCheckbox = groupLabel.querySelector('input[type="checkbox"]');
+      if (!groupCheckbox) throw new Error('Manual group checkbox input is missing');
+      if (!groupCheckbox.checked) click(groupCheckbox);
+      await waitFor(() => groupCheckbox.checked, 'manual group checkbox checked');
 
-      const nodeLabel = await waitFor(
-        () => Array.from(document.querySelectorAll('label')).find((label) =>
-          normalize(label.textContent || '').includes('Group 01 Node 01')
-        ),
-        'manual node checkbox label',
-      );
-      const nodeCheckbox = nodeLabel.querySelector('input[type="checkbox"]');
-      if (!nodeCheckbox) throw new Error('Manual node checkbox input is missing');
-      if (!nodeCheckbox.checked) click(nodeCheckbox);
-      await waitFor(() => nodeCheckbox.checked, 'manual node checkbox checked');
-
-      const backButton = document.querySelector('[aria-label="Close"]');
-      if (backButton) click(backButton);
-      await waitFor(() => document.querySelector('footer input.input'), 'folder manager list after editor close');
+      const backButton = managerRoot.querySelector('[aria-label="Back"]');
+      if (!backButton) throw new Error('Folder editor back button is missing');
+      click(backButton);
+      await waitFor(() => managerRoot.querySelector('footer input.input'), 'folder manager list after editor close');
       click(managerButton);
-      await waitFor(() => !document.querySelector('footer input.input'), 'folder manager panel closed');
+      await waitFor(
+        () => !managerRoot.isConnected || !managerRoot.querySelector('footer input.input'),
+        'folder manager panel closed',
+      );
 
       const customPill = await waitFor(
         () => Array.from(document.querySelectorAll('.proxy-folder-pill')).find((pill) =>
@@ -4266,7 +4728,7 @@ const runConfiguredAppFolderWorkflowCheck = async (send) => {
         builtinEditButtonsBefore,
         editorInputValue: editorInput.value,
         deleteButtonVisible,
-        nodeChecked: nodeCheckbox.checked,
+        manualGroupChecked: groupCheckbox.checked,
         customPillText: normalize(customPill.textContent || ''),
         activeFolderText,
         visibleGroups,
@@ -4346,8 +4808,8 @@ const runConfiguredAppFolderWorkflowCheck = async (send) => {
   if (!result.deleteButtonVisible) {
     fail('Custom proxy folder editor did not expose delete action', result)
   }
-  if (!result.nodeChecked) {
-    fail('Custom proxy folder workflow did not select a manual node', result)
+  if (!result.manualGroupChecked) {
+    fail('Custom proxy folder workflow did not select a manual group', result)
   }
   if (
     !result.customPillText.includes('Codex QA') ||
@@ -4812,7 +5274,7 @@ const runConfiguredAppPageKeyboardTraversalCheck = async (send) => {
       focusOrder,
     })
   }
-  if (!roles.has('a') || !roles.has('button')) {
+  if (!roles.has('tab') || !roles.has('select') || !roles.has('button') || !roles.has('input')) {
     fail('Configured app page keyboard traversal missed an expected control type', {
       setup,
       roles: Array.from(roles),

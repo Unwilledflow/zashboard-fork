@@ -9,6 +9,7 @@ const props = defineProps<{
   name: string
   now?: string
   renderProxies: string[]
+  nestedScrollSurface?: boolean
 }>()
 
 const { maxProxies } = useCalculateMaxProxies(
@@ -19,7 +20,7 @@ const proxies = computed(() => props.renderProxies.slice(0, maxProxies.value))
 </script>
 
 <template>
-  <ProxyNodeGrid>
+  <ProxyNodeGrid :nested-scroll-surface="nestedScrollSurface">
     <ProxyNodeCard
       v-for="node in proxies"
       :key="node"

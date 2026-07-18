@@ -1,6 +1,8 @@
 <template>
   <div
-    class="relative h-full overflow-y-auto"
+    class="smooth-scroll-container relative h-full overflow-y-auto"
+    data-route-root="settings"
+    data-scroll-root="true"
     @scroll.passive="handleScroll"
     ref="scrollContainerRef"
     :style="padding"

@@ -84,10 +84,12 @@ watch(
 // nothing reaches the page.
 let touchStartX = 0
 let touchStartY = 0
+let touchScrollableY: HTMLElement | null = null
 
 const onTouchStart = (event: TouchEvent) => {
   touchStartX = event.touches[0].clientX
   touchStartY = event.touches[0].clientY
+  touchScrollableY = findScrollableY(event.target)
 }
 
 const findScrollableY = (target: EventTarget | null) => {
@@ -110,7 +112,7 @@ const onTouchMove = (event: TouchEvent) => {
   // Leave horizontal gestures (e.g. swiping a horizontally-scrollable table) be.
   if (Math.abs(deltaY) <= Math.abs(deltaX)) return
 
-  const el = findScrollableY(event.target)
+  const el = touchScrollableY
   if (!el) {
     event.preventDefault()
     return

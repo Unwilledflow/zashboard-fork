@@ -1,10 +1,13 @@
 <template>
   <div
     ref="topBarRef"
-    class="proxy-folder-pillbar bg-base-100/72 need-blur border-base-content/5 shadow-base-content/5 z-10 flex min-w-0 items-center gap-1 overflow-hidden rounded-[22px] border shadow-lg backdrop-blur-xl transition-all duration-300"
-    :class="
-      embedded ? 'mt-1.5 p-0.5' : isStuck ? 'sticky mx-3 mt-2 p-0.5' : 'sticky mx-3 mt-3 p-0.5'
-    "
+    class="proxy-folder-pillbar z-10 flex min-w-0 items-center gap-1 overflow-hidden transition-[background-color,box-shadow,transform] duration-200"
+    :class="[
+      embedded
+        ? 'is-embedded border-base-content/8 mx-1 border-t px-0.5 py-1'
+        : 'need-blur border-base-content/8 bg-base-100/85 sticky mx-3 rounded-[18px] border p-0.5 shadow-md backdrop-blur-xl',
+      !embedded && (isStuck ? 'mt-2' : 'mt-3'),
+    ]"
     :style="embedded ? undefined : { top: `${Math.max(ctrlsBottom - 1, 0)}px` }"
     @touchstart="disableSwipe = true"
     @touchend="disableSwipe = false"
@@ -49,6 +52,7 @@
       class="proxy-folder-manage"
       @click="folderManagerOpen = !folderManagerOpen"
       :aria-label="$t('folder_manage')"
+      :aria-pressed="folderManagerOpen"
       :title="$t('folder_manage')"
     >
       <Cog6ToothIcon
@@ -76,7 +80,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import FolderItem from './FolderItem.vue'
 import { displayFolderName } from './folderName'
 
-defineProps<{
+const props = defineProps<{
   embedded?: boolean
 }>()
 
@@ -89,7 +93,7 @@ let observer: IntersectionObserver | null = null
 
 const createObserver = () => {
   observer?.disconnect()
-  if (!topBarRef.value) return
+  if (props.embedded || !topBarRef.value) return
   observer = new IntersectionObserver(([entry]) => (isStuck.value = entry.intersectionRatio < 1), {
     threshold: [1],
     // Offset the detection boundary by the height of the (fixed/sticky) ctrls bar
@@ -102,7 +106,9 @@ const createObserver = () => {
 onMounted(createObserver)
 
 // Recreate the observer when the ctrls bar height changes (resize / orientation).
-watch(ctrlsBottom, createObserver)
+watch(ctrlsBottom, () => {
+  if (!props.embedded) createObserver()
+})
 
 onBeforeUnmount(() => observer?.disconnect())
 </script>

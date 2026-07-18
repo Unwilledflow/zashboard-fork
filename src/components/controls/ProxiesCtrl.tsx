@@ -153,10 +153,16 @@ export default defineComponent({
       )
       const upgradeAllIcon = proxiesTabShow.value === PROXY_TAB_TYPE.PROVIDER && (
         <button
+          type="button"
           class="btn btn-circle btn-sm"
+          aria-label={t('updateAllProviders')}
+          title={t('updateAllProviders')}
           onClick={handlerClickUpdateAllProviders}
         >
-          <ArrowPathIcon class={['h-4 w-4', isUpgrading.value && 'animate-spin']} />
+          <ArrowPathIcon
+            class={['h-4 w-4', isUpgrading.value && 'animate-spin']}
+            aria-hidden="true"
+          />
         </button>
       )
       const modeSelect = configs.value && (
@@ -197,31 +203,47 @@ export default defineComponent({
 
       const latencyTestAll = (
         <button
+          type="button"
           class="btn btn-circle btn-sm"
+          aria-label={t('testAllLatency')}
+          title={t('testAllLatency')}
           onClick={handlerClickLatencyTestAll}
         >
           {isAllLatencyTesting.value ? (
             <span class="loading loading-spinner loading-sm"></span>
           ) : (
-            <BoltIcon class="h-4 w-4" />
+            <BoltIcon
+              class="h-4 w-4"
+              aria-hidden="true"
+            />
           )}
         </button>
       )
 
+      const toggleCollapseLabel = hasNotCollapsed.value ? t('collapseAll') : t('expandAll')
       const toggleCollapseAll = (
         <button
+          type="button"
           class={[
             'btn btn-circle btn-sm',
             twoColumnProxyGroup.value &&
               proxiesTabShow.value === PROXY_TAB_TYPE.PROXIES &&
               'max-sm:hidden',
           ]}
+          aria-label={toggleCollapseLabel}
+          title={toggleCollapseLabel}
           onClick={handlerClickToggleCollapse}
         >
           {hasNotCollapsed.value ? (
-            <ChevronUpIcon class="h-4 w-4" />
+            <ChevronUpIcon
+              class="h-4 w-4"
+              aria-hidden="true"
+            />
           ) : (
-            <ChevronDownIcon class="h-4 w-4" />
+            <ChevronDownIcon
+              class="h-4 w-4"
+              aria-hidden="true"
+            />
           )}
         </button>
       )
@@ -232,7 +254,11 @@ export default defineComponent({
       const searchInput = (
         <div class={['relative w-32 flex-1', isLargeCtrlsBar.value && 'max-w-80']}>
           <button
+            type="button"
             class="btn btn-circle btn-ghost btn-xs absolute top-1/2 left-1 z-20 h-6 min-h-6 w-6 -translate-y-1/2 p-0"
+            aria-label={
+              isProxyNodeSearchMode.value ? t('proxySearchModeGlobal') : t('proxySearchModeGroup')
+            }
             title={
               isProxyNodeSearchMode.value ? t('proxySearchModeGlobal') : t('proxySearchModeGroup')
             }
@@ -256,10 +282,16 @@ export default defineComponent({
       const settingsModal = (
         <>
           <button
+            type="button"
             class="btn btn-circle btn-sm"
+            aria-label={t('proxySettings')}
+            title={t('proxySettings')}
             onClick={() => (settingsModel.value = true)}
           >
-            <WrenchScrewdriverIcon class="h-4 w-4" />
+            <WrenchScrewdriverIcon
+              class="h-4 w-4"
+              aria-hidden="true"
+            />
           </button>
           <DialogWrapper
             v-model={settingsModel.value}

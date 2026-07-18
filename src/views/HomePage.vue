@@ -103,7 +103,6 @@
 <script setup lang="ts">
 import { isBackendAvailable } from '@/assembly/backend'
 import DialogWrapper from '@/components/common/DialogWrapper.vue'
-import SideBar from '@/components/sidebar/SideBar.vue'
 import { MOBILE_DOCK_RESERVED_BOTTOM, dockTop } from '@/composables/paddingViews'
 import { disableProxiesPageScroll } from '@/composables/proxies'
 import { checkUIUpdate } from '@/assembly/version'
@@ -123,10 +122,11 @@ import { isSidebarCollapsed } from '@/store/settings'
 import { activeBackend, activeUuid, backendList } from '@/store/setup'
 import type { Backend } from '@/types'
 import { useDocumentVisibility, useElementBounding } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 const router = useRouter()
+const SideBar = defineAsyncComponent(() => import('@/components/sidebar/SideBar.vue'))
 const { swiperRef } = useSwipeRouter()
 const sidebarLayoutCollapsed = ref(isSidebarCollapsed.value)
 

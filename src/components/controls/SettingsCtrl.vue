@@ -70,6 +70,7 @@ const segmentOptions = computed<SegmentOption[]>(() =>
   props.menuItems.map((item) => ({
     value: item.key,
     label: showLabel.value ? t(segmentLabelMap[item.key]) : undefined,
+    ariaLabel: t(segmentLabelMap[item.key]),
     icon: item.icon,
   })),
 )

@@ -16,12 +16,15 @@
         :style="indicatorStyle"
       ></div>
       <button
-        v-for="opt in options"
+        v-for="(opt, index) in options"
         ref="segmentRefs"
         :key="opt.value"
         :data-value="opt.value"
         role="tab"
         type="button"
+        :aria-label="optionAriaLabel(opt)"
+        :aria-selected="modelValue === opt.value"
+        :tabindex="modelValue === opt.value ? 0 : -1"
         :class="[
           'ios-segment-item relative z-1 flex items-center justify-center gap-1 rounded-full px-3 py-1 text-sm font-medium whitespace-nowrap transition-colors duration-150',
           modelValue === opt.value
@@ -30,11 +33,13 @@
           block && 'flex-1',
         ]"
         @click="select(opt.value)"
+        @keydown="handleKeydown($event, index)"
       >
         <component
           :is="opt.icon"
           v-if="opt.icon"
           class="h-4 w-4"
+          aria-hidden="true"
         />
         <span v-if="opt.label">{{ opt.label }}</span>
         <span
@@ -55,6 +60,7 @@ import { computed, nextTick, ref, watch, type Component } from 'vue'
 export type SegmentOption = {
   value: string
   label?: string
+  ariaLabel?: string
   count?: string | number
   icon?: Component
 }
@@ -101,6 +107,35 @@ const updateIndicator = async () => {
 const select = (value: string) => {
   if (value === props.modelValue) return
   emit('update:modelValue', value)
+}
+
+const optionAriaLabel = (option: SegmentOption) => {
+  const label = option.ariaLabel || option.label || option.value
+  return option.count === undefined || option.count === '' ? label : `${label} ${option.count}`
+}
+
+const handleKeydown = (event: KeyboardEvent, index: number) => {
+  let nextIndex: number | undefined
+
+  if (event.key === 'ArrowRight') {
+    nextIndex = (index + 1) % props.options.length
+  } else if (event.key === 'ArrowLeft') {
+    nextIndex = (index - 1 + props.options.length) % props.options.length
+  } else if (event.key === 'Home') {
+    nextIndex = 0
+  } else if (event.key === 'End') {
+    nextIndex = props.options.length - 1
+  }
+
+  if (nextIndex === undefined) return
+  event.preventDefault()
+
+  const option = props.options[nextIndex]
+  if (!option) return
+  select(option.value)
+  requestAnimationFrame(() => {
+    segmentRefs.value.find((segment) => segment.dataset.value === option.value)?.focus()
+  })
 }
 
 watch(() => [props.modelValue, props.options, width.value], updateIndicator, {
