@@ -12,25 +12,25 @@
       v-if="data.length > 0"
     >
       <div
-        :class="['base-container glass virtual-scroller absolute right-3 left-3', contentClass]"
+        :class="['absolute top-3 right-3 left-3', contentClass]"
         :style="{
           top: `${paddingTop + 12}px`,
           height: `${virtualContentSize}px`,
         }"
       >
+        <!--
+          每条自成一张卡片、靠间距分隔。间距做在被测量的行容器的 padding 上，不能用
+          margin 或 flex gap——虚拟滚动按 getBoundingClientRect 累加行高，两者都不计入，
+          totalSize 会和实际布局对不上。
+        -->
         <div
-          class="virtual-scroller-window absolute top-0 right-0 left-0"
-          :style="{
-            transform: `translate3d(0, ${virtualOffset}px, 0)`,
-          }"
+          v-for="row in virtualRows"
+          :key="row.key.toString()"
+          :data-index="row.index"
+          :ref="(ref) => measureElement(ref as Element | null)"
+          class="pb-2"
         >
-          <div
-            v-for="row in virtualRows"
-            :key="row.key.toString()"
-            :data-index="row.index"
-            :ref="props.dynamicSize ? (ref) => measureElement(ref as Element | null) : undefined"
-            :class="getBorderClass(row.index)"
-          >
+          <div class="base-container">
             <slot
               :item="data[row.index]"
               :index="row.index"
@@ -96,33 +96,6 @@ const virtualOptions = computed(() => {
 const rowVirtualizer = useVirtualizer(virtualOptions)
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
-const virtualContentSize = computed(() =>
-  Math.max(0, totalSize.value - paddingTop.value - paddingBottom.value - 24),
-)
-const virtualOffset = computed(() =>
-  Math.max(0, (virtualRows.value[0]?.start ?? paddingTop.value) - paddingTop.value),
-)
-const getBorderClass = (index: number) => {
-  if (index !== 0) {
-    return 'border-base-border border-t'
-  }
-  return ''
-}
-
-const pendingMeasureElements = new Set<Element>()
-let measureFrame: number | undefined
-
-const flushMeasureElements = () => {
-  measureFrame = undefined
-
-  const elements = Array.from(pendingMeasureElements)
-  pendingMeasureElements.clear()
-
-  for (const el of elements) {
-    rowVirtualizer.value.measureElement(el)
-  }
-}
-
 const measureElement = (el: Element | null) => {
   if (!el) {
     return

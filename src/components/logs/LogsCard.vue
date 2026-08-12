@@ -1,6 +1,6 @@
 <template>
   <div
-    class="scroller-item hover:bg-base-200/40 active:bg-base-200/60 flex h-16 flex-col gap-1 overflow-hidden px-3 py-2 text-sm"
+    class="hover:bg-base-200/40 flex flex-col gap-1 px-3 py-2.5 text-sm transition-colors"
     :class="connectionID && 'cursor-pointer'"
     @click="connectionID && emits('connectionClick', connectionID)"
   >
@@ -12,7 +12,7 @@
         {{ seqWithPadding }}
       </span>
       <span
-        class="log-level-pill"
+        class="text-[11px] tracking-wide uppercase"
         :class="colorMapForType[log.type as keyof typeof colorMapForType]"
       >
         <HighlightText
@@ -32,7 +32,7 @@
         <template v-else>{{ log.time }}</template>
       </span>
     </div>
-    <div class="w-full truncate leading-5">
+    <div class="w-full leading-snug break-words">
       <HighlightText
         v-if="logFilter"
         :text="log.payload"
@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { isSingBoxCore } from '@/assembly/version'
+import { can } from '@/assembly/backend'
 import HighlightText from '@/components/common/HighlightText.vue'
 import { LOG_LEVEL } from '@/constant'
 import { getLogConnectionID, logFilter } from '@/store/logs'
@@ -62,7 +62,7 @@ const emits = defineEmits<{
 }>()
 
 const connectionID = computed(() => {
-  if (!isSingBoxCore.value || props.connectionDetailDisabled) return null
+  if (!can('logConnectionDetail') || props.connectionDetailDisabled) return null
 
   return getLogConnectionID(props.log.payload)
 })
