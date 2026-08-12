@@ -13,11 +13,13 @@
 @import './styles/theme/fonts.css';
 @import './styles/theme/presets.css';
 @import './styles/theme/tokens.css';
+@import './styles/theme/ios.css';
 
 @import './styles/base/elements.css';
 
 @import './styles/components/daisyui.css';
 @import './styles/components/app.css';
+@import './styles/components/mobile-dock.css';
 @import './styles/components/tooltip.css';
 
 @import './styles/utilities/appearance.css';

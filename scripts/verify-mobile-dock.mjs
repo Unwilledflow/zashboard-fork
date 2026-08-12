@@ -48,7 +48,7 @@ const expectedDarkDockThemes = [
   'abyss',
   'sunset',
 ]
-const EXPECTED_DOCK_WIDTH = 320
+const EXPECTED_DOCK_WIDTH = 360
 const EXPECTED_DOCK_HEIGHT = 52
 const DOCK_SIZE_EPSILON = 0.5
 
@@ -699,7 +699,7 @@ const runEdgeCdpFixtureCheck = async (
           const tick = () => {
             const rect = dock?.getBoundingClientRect();
             const style = dock ? getComputedStyle(dock) : null;
-            if (rect?.width >= 300 && rect?.width <= 330 && rect?.height >= 50 && rect?.height <= 58 && style?.backgroundColor) {
+            if (rect?.width >= 340 && rect?.width <= 362 && rect?.height >= 50 && rect?.height <= 58 && style?.backgroundColor) {
               resolve();
               return;
             }
@@ -1185,9 +1185,7 @@ const splitCssShadowLayers = (value) => {
 const assertDockBounds = (dock, message, details = {}) => {
   const viewportWidth = dock.frame?.width || dock.viewport?.width || details.frame?.width || 0
   const expectedWidth =
-    viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 48
-      ? Math.max(0, viewportWidth - 48)
-      : EXPECTED_DOCK_WIDTH
+    viewportWidth > 0 ? Math.min(EXPECTED_DOCK_WIDTH, Math.max(0, viewportWidth - 24)) : 0
   const widthDelta = Math.abs(dock.width - expectedWidth)
   const heightDelta = Math.abs(dock.height - EXPECTED_DOCK_HEIGHT)
 
@@ -1202,7 +1200,7 @@ const assertDockBounds = (dock, message, details = {}) => {
         height: EXPECTED_DOCK_HEIGHT,
         width: expectedWidth,
       },
-      responsiveWidthApplied: viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 48,
+      responsiveWidthApplied: viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 24,
       viewportWidth,
     })
   }
@@ -1259,7 +1257,7 @@ const assertDockLabels = (labels, message, details = {}) => {
 const assertLightDockColor = (color, message, details = {}) => {
   const expectedLight = { r: 255, g: 255, b: 255 }
 
-  if (rgbDistance(color, expectedLight) > 2 || color.a < 0.65 || color.a > 0.8) {
+  if (rgbDistance(color, expectedLight) > 2 || color.a < 0.55 || color.a > 0.8) {
     fail(message, {
       ...details,
       parsedLight: color,
@@ -1270,7 +1268,7 @@ const assertLightDockColor = (color, message, details = {}) => {
 const assertDarkDockColor = (color, message, details = {}) => {
   const expectedDark = { r: 28, g: 28, b: 30 }
 
-  if (rgbDistance(color, expectedDark) > 2 || color.a < 0.25 || color.a > 0.4) {
+  if (rgbDistance(color, expectedDark) > 2 || color.a < 0.25 || color.a > 0.7) {
     fail(message, {
       ...details,
       parsedDark: color,
@@ -1353,7 +1351,7 @@ const assertDockThemeRuntimeMatrix = (themeMatrix, themeClassification, message,
 const assertLightSideDockColor = (color, message, details = {}) => {
   const luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
 
-  if (luminance < 220 || color.a < 0.65 || color.a > 0.8) {
+  if (luminance < 220 || color.a < 0.55 || color.a > 0.8) {
     fail(message, {
       ...details,
       parsedLightSide: color,
@@ -1512,11 +1510,13 @@ let server
 let browser
 
 try {
-  const [homePage, componentsCss, constantsSource] = await Promise.all([
+  const [homePage, appCss, mobileDockCss, constantsSource] = await Promise.all([
     readText(join(sourceRoot, 'views', 'HomePage.vue')),
-    readText(join(sourceRoot, 'assets', 'styles', 'components.css')),
+    readText(join(sourceRoot, 'assets', 'styles', 'components', 'app.css')),
+    readText(join(sourceRoot, 'assets', 'styles', 'components', 'mobile-dock.css')),
     readText(join(constantRoot, 'index.ts')),
   ])
+  const componentsCss = `${appCss}\n${mobileDockCss}`
 
   const builtCssFile = await getLatestBuiltCssFile()
 

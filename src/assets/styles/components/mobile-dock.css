@@ -1,0 +1,122 @@
+/*
+ * Mobile navigation lives above the page rather than owning a bottom strip.
+ * Keeping the fixed shell transparent preserves hit-testing and lets the
+ * proxy scroll surface travel beneath the glass capsule.
+ */
+@media (max-width: 768px) {
+  .dock-shell {
+    position: fixed;
+    right: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 60;
+    width: min(360px, calc(100vw - 24px));
+    height: 52px;
+    padding: 0;
+    translate: -50% 0;
+    isolation: isolate;
+    pointer-events: none;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .dock-shell::before,
+  .dock-shell::after {
+    content: none !important;
+    display: none !important;
+  }
+
+  .dock-shell .dock {
+    display: grid !important;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-items: stretch;
+    width: 100% !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    padding: 4px;
+    overflow: clip;
+    pointer-events: auto;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 12%, transparent) !important;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--color-base-100) 62%, transparent) !important;
+    -webkit-backdrop-filter: blur(max(18px, var(--blur-radius, 18px))) saturate(150%) !important;
+    backdrop-filter: blur(max(18px, var(--blur-radius, 18px))) saturate(150%) !important;
+    box-shadow:
+      0 12px 28px rgb(15 23 42 / 0.18),
+      inset 0 1px 0 rgb(255 255 255 / 0.38) !important;
+  }
+
+  .custom-background .dock-shell .dock {
+    background: color-mix(in srgb, var(--color-base-100) 48%, transparent) !important;
+  }
+
+  .dock-shell .dock-button {
+    display: flex !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 3px 2px !important;
+    border-radius: 22px;
+    color: color-mix(in srgb, var(--color-base-content) 56%, transparent);
+  }
+
+  .dock-shell .dock-button::after,
+  .dock-shell .dock-active::after {
+    content: none !important;
+    display: none !important;
+  }
+
+  .dock-shell .dock-active {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  }
+
+  .dock-shell .dock-label {
+    min-width: 0;
+    font-size: 10px;
+    line-height: 1.1;
+    letter-spacing: 0;
+  }
+
+  /* The shell remains transparent outside the capsule so page content is
+     still selectable and tappable at the left/right viewport edges. */
+  .home-page .smooth-scroll-container {
+    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  #proxies-scrollable-page {
+    padding-bottom: 0 !important;
+    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    overscroll-behavior-y: contain;
+  }
+
+  .ctrls-bar-shell {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .ctrls-bar {
+    --glass-tint: 72%;
+    --glass-inner-tint: 62%;
+    --glass-blur-radius: 16px;
+    margin-inline: 8px !important;
+    margin-top: 8px !important;
+    border-radius: 18px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .ctrls-bar .ios-segment-item {
+    padding-inline: 8px !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dock-shell .dock {
+    background: color-mix(in srgb, var(--color-base-100) 92%, transparent) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

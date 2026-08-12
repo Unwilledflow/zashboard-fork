@@ -135,7 +135,7 @@ const navigateDockRoute = (name: ROUTE_NAME) => {
   void router.push({ name, replace: true })
 }
 
-const dockRef = ref<HTMLDivElement>()
+const dockRef = ref<HTMLElement>()
 const { top: dockRefTop } = useElementBounding(dockRef)
 const dockHidden = computed(() => disableProxiesPageScroll.value)
 
