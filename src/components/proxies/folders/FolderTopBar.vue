@@ -1,6 +1,7 @@
 <template>
   <div
     ref="topBarRef"
+    data-page-swipe-ignore
     class="proxy-folder-pillbar z-10 flex min-w-0 items-center gap-1 overflow-hidden transition-[background-color,box-shadow,transform] duration-200"
     :class="[
       embedded
@@ -9,9 +10,6 @@
       !embedded && (isStuck ? 'mt-2' : 'mt-3'),
     ]"
     :style="embedded ? undefined : { top: `${Math.max(ctrlsBottom - 1, 0)}px` }"
-    @touchstart="disableSwipe = true"
-    @touchend="disableSwipe = false"
-    @touchcancel="disableSwipe = false"
   >
     <div
       class="proxy-folder-pillbar__scroller scrollbar-hidden flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
@@ -65,7 +63,6 @@
 
 <script setup lang="ts">
 import { ctrlsBottom } from '@/composables/paddingViews'
-import { disableSwipe } from '@/composables/swipe'
 import { proxyGroupList } from '@/assembly/proxies'
 import {
   activeFolderId,
