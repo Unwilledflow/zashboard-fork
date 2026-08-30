@@ -14,7 +14,7 @@
             :data="uploadSpeedHistory"
             :y-axis-floor="60000"
             :window-seconds="timeSaved"
-            color="info"
+            color="secondary"
             :name="t('upload')"
             :label-formatter="speedLabelFormatter"
             :tooltip-formatter="speedTooltipFormatter"
@@ -69,7 +69,6 @@
         </div>
         <div class="overview-stat-footer flex items-center justify-between gap-2">
           <span>{{ $t('memoryUsage') }} {{ memoryStr }}</span>
-          <span v-if="can('goroutines')">{{ $t('goroutines') }} {{ goroutines }}</span>
         </div>
       </div>
     </div>
@@ -83,14 +82,12 @@ import {
   formatTimeSeriesTooltipParam,
 } from '@/components/charts/chartTooltip'
 import type { ChartTooltipParam } from '@/components/charts/chartTypes'
-import { can } from '@/assembly/backend'
 import { prettyBytesHelper } from '@/helper/utils'
 import { activeConnections, downloadTotal, uploadTotal } from '@/store/connections'
 import {
   connectionsHistory,
   downloadSpeed,
   downloadSpeedHistory,
-  goroutines,
   memory,
   timeSaved,
   uploadSpeed,

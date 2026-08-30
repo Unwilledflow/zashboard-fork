@@ -20,7 +20,7 @@ const props = withDefaults(
   defineProps<{
     data: ChartPoint[]
     yAxisFloor?: number
-    color?: 'primary' | 'info'
+    color?: 'primary' | 'secondary'
     name?: string
     windowSeconds?: number
     labelFormatter?: (value: number) => string
@@ -41,8 +41,9 @@ const { colors, fontFamily } = useChartTheme(chartRef)
 const options = computed<EChartOption>(() => {
   const latestPoint = props.data.at(-1)
   const latest = latestPoint ? getChartPointValue(latestPoint)[0] : Date.now()
-  const lineColor = props.color === 'info' ? colors.info60 : colors.primary60
-  const areaColor = props.color === 'info' ? colors.info30 : colors.primary30
+  const lineColor = props.color === 'secondary' ? colors.seriesSecondary : colors.seriesPrimary
+  const areaColor =
+    props.color === 'secondary' ? colors.seriesSecondaryMuted : colors.seriesPrimaryMuted
 
   return {
     animation: true,
@@ -57,18 +58,18 @@ const options = computed<EChartOption>(() => {
           axisPointer: {
             type: 'line',
             lineStyle: {
-              color: colors.baseContent30,
+              color: colors.border,
               type: 'dashed',
               width: 1,
             },
           },
-          backgroundColor: colors.base70,
-          borderColor: colors.base70,
+          backgroundColor: colors.surface,
+          borderColor: colors.surface,
           borderRadius: 8,
           confine: true,
           padding: [0, 5],
           textStyle: {
-            color: colors.baseContent,
+            color: colors.text,
             fontFamily: fontFamily.value,
             fontSize: 11,
           },
@@ -96,7 +97,7 @@ const options = computed<EChartOption>(() => {
             show: true,
             inside: false,
             fontSize: 9,
-            color: colors.baseContent60,
+            color: colors.textMuted,
             fontFamily: fontFamily.value,
             margin: 4,
             formatter: (value: number) => (value === 0 ? '' : props.labelFormatter!(value)),

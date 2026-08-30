@@ -38,8 +38,6 @@ const expectedDarkDockThemes = [
   'dark-monet',
   'dark-daisyui5',
   'dark-neutral',
-  'black',
-  'business',
   'night',
   'dim',
   'dracula',
@@ -152,6 +150,22 @@ localStorage.setItem('config/language', ${JSON.stringify(JSON.stringify('en-US')
 
 const readText = (path) => readFile(path, 'utf8')
 
+const findBuiltIndexCssFiles = async (directory, relativeDirectory = '') => {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const files = []
+
+  for (const entry of entries) {
+    const relativePath = join(relativeDirectory, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...(await findBuiltIndexCssFiles(join(directory, entry.name), relativePath)))
+    } else if (/^index-.*\.css$/.test(entry.name)) {
+      files.push(relativePath)
+    }
+  }
+
+  return files
+}
+
 const getDockFixtureHtml = async () => {
   const builtCssFile = await getLatestBuiltCssFile()
 
@@ -160,7 +174,7 @@ const getDockFixtureHtml = async () => {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="stylesheet" href="/assets/${builtCssFile}">
+  <link rel="stylesheet" href="/assets/${builtCssFile.replaceAll('\\', '/')}">
   <style>
     body {
       min-height: 100vh;
@@ -212,7 +226,7 @@ const getLatestBuiltCssFile = async () => {
   if (!existsSync(assetsRoot))
     fail('Built assets directory is missing; run npm run build before dock verification')
 
-  const indexCssFiles = (await readdir(assetsRoot)).filter((file) => /^index-.*\.css$/.test(file))
+  const indexCssFiles = await findBuiltIndexCssFiles(assetsRoot)
   if (!indexCssFiles.length)
     fail('Built index CSS file is missing; run npm run build before dock verification')
 
@@ -230,9 +244,9 @@ const getLatestBuiltCssFile = async () => {
   )
 
   return (
-    filesWithStats
-      .sort((a, b) => Number(b.hasDockRules) - Number(a.hasDockRules) || b.mtimeMs - a.mtimeMs)
-      [0]?.file || null
+    filesWithStats.sort(
+      (a, b) => Number(b.hasDockRules) - Number(a.hasDockRules) || b.mtimeMs - a.mtimeMs,
+    )[0]?.file || null
   )
 }
 

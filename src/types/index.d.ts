@@ -3,18 +3,17 @@ import type { Connection as SingboxConnectionRawMessage } from '@/gen/daemon/sta
 export type BackendType = 'clash' | 'singbox'
 
 export type Backend = {
-  // 后端登录类型:'clash' 走 Clash REST/WS API,'singbox' 走 sing-box API(gRPC)。
-  // 旧记录缺省按 'clash' 迁移。
+  // Clash 使用 REST/WS，sing-box 使用原生 gRPC-Web。
   type: BackendType
   protocol: string
   host: string
   port: string
-  secondaryPath: string // 仅 clash
-  password: string // 通用:Clash secret / sing-box gRPC Bearer token
+  secondaryPath: string // Clash only
+  password: string // Clash secret or sing-box Bearer token
   uuid: string
   label?: string
-  disableUpgradeCore?: boolean // 仅 clash
-  disableTunMode?: boolean // 仅 clash
+  disableUpgradeCore?: boolean
+  disableTunMode?: boolean
 }
 
 export type Config = {
@@ -35,7 +34,7 @@ export type Config = {
   }
 }
 
-type History = {
+export type History = {
   time: string
   delay: number
 }[]
@@ -64,7 +63,7 @@ export type Proxy = {
   'provider-name'?: string
 }
 
-type SubscriptionInfo = {
+export type SubscriptionInfo = {
   Download?: number
   Upload?: number
   Total?: number
@@ -192,4 +191,19 @@ export interface NodeRank {
   Name: string
   Rank: string
   Weight: number
+}
+
+// honk core —— GET /stats 的用户态运行时快照。
+// 该端点还会返回就绪池 / warm 资源 / TCP / Score / UDP-NFQUEUE 等内部计量
+// (完整 schema 见 honk 仓库 doc/en/reference/api.md 的「GET /stats」一节),
+// 面板只取其中的出站统计,故这里只声明用得到的部分。
+export type HonkStats = {
+  outbounds: {
+    name: string
+    totalConns: number
+    activeConns: number
+    upload: number
+    download: number
+    errors: number
+  }[]
 }

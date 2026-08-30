@@ -1,10 +1,10 @@
 import { getStorageAPI } from '@/assembly/storage'
 import { showConfirmDialog } from '@/helper/confirmDialog'
 import { showNotification } from '@/helper/notification'
+import { useStorage } from '@/helper/storage'
 import { applyDashboardSettingsToStorage } from '@/helper/utils'
 import { i18n } from '@/i18n'
-import { useStorage } from '@vueuse/core'
-import { isEmpty } from 'lodash-es'
+import { isEmpty } from 'lodash'
 const IMPORT_SETTINGS_URL_KEY = 'config/import-settings-url'
 
 export const DEFAULT_SETTINGS_URL = './zashboard-settings.json'
@@ -144,8 +144,8 @@ const isAllowedSettingsImportUrl = (rawUrl: string) => {
 }
 
 const isAllowedSettingsStorageKey = (key: string) => {
-  // 仅允许面板设置相关 key，阻止任意 localStorage 覆写
-  return key.startsWith('config/') || key.startsWith('setup/') || key === IMPORT_SETTINGS_URL_KEY
+  // URL 导入只能改面板设置，不能覆盖 setup/ 下的后端地址、密码和激活项。
+  return key.startsWith('config/')
 }
 
 const sanitizeImportedSettings = (settings: Record<string, unknown>) => {

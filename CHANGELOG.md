@@ -2,6 +2,98 @@
 
 # Changelog
 
+## [3.24.0](https://github.com/Zephyruso/zashboard/compare/v3.23.0...v3.24.0) (2026-08-28)
+
+
+### Features
+
+* add endpoint legend with color coding and update translations ([eee0252](https://github.com/Zephyruso/zashboard/commit/eee0252ae74827f576cb0038df511b8b86e0f29b))
+* add expand/collapse all button for grouped connection cards ([234b93f](https://github.com/Zephyruso/zashboard/commit/234b93ff5a68e1726e0f309064c5519206462a50))
+* add grouping functionality for connection cards and enhance internationalization support ([d210f59](https://github.com/Zephyruso/zashboard/commit/d210f59378c57e08b7462864457ddd566ed18319)), closes [#759](https://github.com/Zephyruso/zashboard/issues/759)
+* enhance map zoom behavior and camera positioning for 2D projection ([40e68c2](https://github.com/Zephyruso/zashboard/commit/40e68c2ccd42935d7ebaee726aa0bdf3106128cb))
+* enhance sorting functionality with natural order and internationalization support ([4822fa3](https://github.com/Zephyruso/zashboard/commit/4822fa31924fbf33215546bff17c11e82a564d24))
+* implement swipe gesture handling for modal dialog with transition effects ([710e08b](https://github.com/Zephyruso/zashboard/commit/710e08b64813302a1fd56098d630130302aadd4b))
+
+## [3.23.0](https://github.com/Zephyruso/zashboard/compare/v3.22.0...v3.23.0) (2026-08-26)
+
+
+### Features
+
+* add Earth projection functionality and related utilities ([cc2e235](https://github.com/Zephyruso/zashboard/commit/cc2e235fab23c21de3738e8fdec8855119e5ae69)), closes [#769](https://github.com/Zephyruso/zashboard/issues/769)
+* add HonkStats integration and related UI components ([1f6ba40](https://github.com/Zephyruso/zashboard/commit/1f6ba40854fca8ee5c0442b860f41b57878a6d33))
+* enhance routing and endpoint handling with direct connection support ([5d3cc03](https://github.com/Zephyruso/zashboard/commit/5d3cc036b2598fc7d41d106b6f913a14402e91c1))
+* implement action pending notifications and enhance error handling ([da5cf23](https://github.com/Zephyruso/zashboard/commit/da5cf23fda8c969897224b2dcc21ff99fa0c5c97))
+* remove sing-box support and related code ([4adb487](https://github.com/Zephyruso/zashboard/commit/4adb4872d90c8ec1b8bfab4b43308cdb2da12c3e))
+
+
+### Bug Fixes
+
+* update viewport handling and dialog dimensions for better keyboard support ([615506f](https://github.com/Zephyruso/zashboard/commit/615506fc093832ab3e2572d03e610e72594abec7))
+
+## [3.22.0](https://github.com/Zephyruso/zashboard/compare/v3.21.0...v3.22.0) (2026-08-24)
+
+
+### Features
+
+* add deprecation notice for sing-box support ([0ff25c1](https://github.com/Zephyruso/zashboard/commit/0ff25c116c2382e8315e744d859722cd89a18cbf))
+* enhance settings page with new customization options and search functionality ([435043a](https://github.com/Zephyruso/zashboard/commit/435043a2c20c1e98e69c3943fc8da6e9c68a9114))
+* implement settings page transitions and enhance swipe navigation ([fd6e1ed](https://github.com/Zephyruso/zashboard/commit/fd6e1ed8a94b52e09292fc51c4f854830cb386d8))
+
+
+### Bug Fixes
+
+* add need-blur class to enhance backdrop blur effect in settings components ([d11d521](https://github.com/Zephyruso/zashboard/commit/d11d5216dee05a3091e7aafd428604714f72be6d))
+* adjust transition handling for custom backgrounds to preserve backdrop blur in wallpaper mode ([be22920](https://github.com/Zephyruso/zashboard/commit/be229207ed16e4992107a0fca2cdf25343018225))
+* enhance background image handling and caching for improved performance ([952c9e5](https://github.com/Zephyruso/zashboard/commit/952c9e5ed47344c3669c53451edc1a822b289695))
+* improve settings page layout and enhance mobile index handling ([a815ded](https://github.com/Zephyruso/zashboard/commit/a815ded18f3068636af6e6a46332be4e337ad9ff))
+* optimize isProxyGroup function by using a Set for proxy group types ([b8e4322](https://github.com/Zephyruso/zashboard/commit/b8e432261068a9a5a0a09e841a903f2fc55935c8))
+* remove full-screen-mobile prop from DialogWrapper instances in settings components ([4a7d194](https://github.com/Zephyruso/zashboard/commit/4a7d194a4b44f62e60435789532f2e0dacfebc3a))
+
+## [3.21.0](https://github.com/Zephyruso/zashboard/compare/v3.20.0...v3.21.0) (2026-08-19)
+
+
+### Features
+
+* improve IP lookup API selection ([4ab1879](https://github.com/Zephyruso/zashboard/commit/4ab187937f9200ed09fad9d59b325623c008e922)), closes [#757](https://github.com/Zephyruso/zashboard/issues/757)
+
+
+### Bug Fixes
+
+* add confirmation dialogs for core upgrade and config reload actions ([8cb98d6](https://github.com/Zephyruso/zashboard/commit/8cb98d666767813099d4aeb5849eb5c1bc9df4b4))
+* adjust grid styling for responsive layout in ProviderTrafficOverview component ([5362606](https://github.com/Zephyruso/zashboard/commit/536260633b4dd06f5e3d8d5fd9c72112c3dc5b26))
+* adjust z-index values for backend panel components ([43e2afd](https://github.com/Zephyruso/zashboard/commit/43e2afd91db909fc506526cfad93d10a219fc9e7))
+* bring backend actions back into the sidebar backend menu ([e8a5dd5](https://github.com/Zephyruso/zashboard/commit/e8a5dd5ed404132dc72652d39dfb22d0f9ffa003)), closes [#765](https://github.com/Zephyruso/zashboard/issues/765)
+* replace legacy theme names with new mappings in settings ([c6510fe](https://github.com/Zephyruso/zashboard/commit/c6510fe96200980299a91713f460aab494cd7c52))
+* update backend status color and remove confirmation for config reload ([fe8784b](https://github.com/Zephyruso/zashboard/commit/fe8784bc220002a31c8a762f1fe1ec649ec35c6b))
+
+## [3.20.0](https://github.com/Zephyruso/zashboard/compare/v3.19.0...v3.20.0) (2026-08-18)
+
+
+### Features
+
+* add resolveClientHostname setting and implement reverse DNS lookup functionality ([5abb091](https://github.com/Zephyruso/zashboard/commit/5abb09106319fd577d393db07d132fd3c161b107))
+* add Taildrop functionality for file sending and receiving ([cd194c3](https://github.com/Zephyruso/zashboard/commit/cd194c3058adf0db11f417bf9b7ce75eaa60444b))
+* enhance backend reachability and connection diagnostics ([43e471f](https://github.com/Zephyruso/zashboard/commit/43e471f751d2b826025c475123d9b1961bf677ea))
+* enhance BackendSwitch component with compact mode and status indicator ([19c86ef](https://github.com/Zephyruso/zashboard/commit/19c86ef04b13bf42acdecbdd8670076ba990028c))
+* enhance BackendSwitchToast with improved status display and retry functionality ([d87a204](https://github.com/Zephyruso/zashboard/commit/d87a20475f915e289a9bcdcf70b2daa6e3729825))
+* enhance protocol handling in query parameters and update UI components for consistency ([0d045d3](https://github.com/Zephyruso/zashboard/commit/0d045d30c9ed9744b0528d1158ffee7f9628cf29))
+* implement app toast notifications with animations and styles ([0287fb2](https://github.com/Zephyruso/zashboard/commit/0287fb232bf3e8f047e232679877e5fce81b98b2))
+* implement backend session management and connectivity notifications ([ba8bbf2](https://github.com/Zephyruso/zashboard/commit/ba8bbf2df148fefd81b3498c67762ecbfbdee681))
+* Refactor backend management and settings UI ([dd4b6c0](https://github.com/Zephyruso/zashboard/commit/dd4b6c03f26e9893c50f2e98bae22c51c90b0aa4))
+* replace native select elements with custom SelectInput component across various settings and components ([dc743ce](https://github.com/Zephyruso/zashboard/commit/dc743ce24cfbdfdf61bf7fad9ce9c7c40230950a))
+* replace tab navigation with SegmentedControl for improved user experience ([9eaa523](https://github.com/Zephyruso/zashboard/commit/9eaa523d78dd14ed3926ca5c7f4dca56480ed770))
+* replace useStorage imports from vueuse with custom implementation for better default handling ([3544c14](https://github.com/Zephyruso/zashboard/commit/3544c14759e4881d1582e2dbc52c28001fa14947))
+* update color scheme and improve chart themes for better visibility ([e23fd12](https://github.com/Zephyruso/zashboard/commit/e23fd124b5e05af134db0a9213d2901a9018ec5f))
+* update ProxyPreview component styles for improved visual consistency ([22da30d](https://github.com/Zephyruso/zashboard/commit/22da30db355e1ac4712de778b5c54fe56b480cc3))
+
+
+### Bug Fixes
+
+* enhance latency testing by adding group name support and improving history tracking ([57e3460](https://github.com/Zephyruso/zashboard/commit/57e3460f59c3aa6584a46938aba1ef731cc69b02))
+* filter out non-latency testable proxies in allProxiesLatencyTest ([2111ee1](https://github.com/Zephyruso/zashboard/commit/2111ee13f3875eef591de0168361e3c9580b1691))
+* process reader for sing-box API ([3eb8dac](https://github.com/Zephyruso/zashboard/commit/3eb8dac7ef603342844b98e7cf784a0f0ca838d2))
+* update ProxiesContent and ProxyProvider components to handle optional name prop and improve event handling ([677fd5c](https://github.com/Zephyruso/zashboard/commit/677fd5c692be5c91d213b0662abfc8f45834c176))
+
 ## [3.19.0](https://github.com/Zephyruso/zashboard/compare/v3.18.0...v3.19.0) (2026-08-14)
 
 

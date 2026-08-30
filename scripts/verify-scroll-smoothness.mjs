@@ -29,7 +29,7 @@ const screenshotRoot = resolve(
 const servedRequests = []
 const realtimeWebSocketPaths = new Set(['/connections', '/logs', '/memory', '/traffic'])
 const realtimeWebSockets = new Set()
-const EXPECTED_DOCK_WIDTH = 320
+const EXPECTED_DOCK_WIDTH = 360
 const EXPECTED_DOCK_HEIGHT = 52
 const DOCK_SIZE_EPSILON = 0.5
 
@@ -49,8 +49,11 @@ const mimeTypes = {
 
 const sourceFiles = {
   scrollVerify: resolve(process.cwd(), 'scripts', 'verify-scroll-smoothness.mjs'),
-  componentsCss: join(sourceRoot, 'assets', 'styles', 'components.css'),
-  motionCss: join(sourceRoot, 'assets', 'styles', 'motion.css'),
+  componentsCss: [
+    join(sourceRoot, 'assets', 'styles', 'components', 'app.css'),
+    join(sourceRoot, 'assets', 'styles', 'components', 'mobile-dock.css'),
+  ],
+  motionCss: join(sourceRoot, 'assets', 'styles', 'utilities', 'motion.css'),
   homePage: join(sourceRoot, 'views', 'HomePage.vue'),
   overviewPage: join(sourceRoot, 'views', 'OverviewPage.vue'),
   proxiesPage: join(sourceRoot, 'views', 'ProxiesPage.vue'),
@@ -99,6 +102,29 @@ const sourceFiles = {
 }
 
 const readText = (file) => readFile(file, 'utf8')
+const readSource = async (file) => {
+  if (Array.isArray(file)) {
+    return (await Promise.all(file.map(readText))).join('\n')
+  }
+
+  return readText(file)
+}
+
+const findBuiltIndexCssFiles = async (directory, relativeDirectory = '') => {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const files = []
+
+  for (const entry of entries) {
+    const relativePath = join(relativeDirectory, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...(await findBuiltIndexCssFiles(join(directory, entry.name), relativePath)))
+    } else if (/^index-.*\.css$/.test(entry.name)) {
+      files.push(relativePath)
+    }
+  }
+
+  return files
+}
 
 const createMockBackend = () => {
   const providerNames = ['Provider Alpha', 'Provider Beta', 'Provider Gamma', 'Provider Delta']
@@ -278,18 +304,17 @@ localStorage.setItem('config/auto-connection-check', ${JSON.stringify(false)});
 const getLatestBuiltCssFile = async () => {
   if (!existsSync(root)) fail('dist directory is missing; run npm run build first')
 
-  const entries = await readdir(join(root, 'assets'))
+  const assetsRoot = join(root, 'assets')
+  const entries = await findBuiltIndexCssFiles(assetsRoot)
   const cssFiles = await Promise.all(
-    entries
-      .filter((entry) => /^index-.*\.css$/.test(entry))
-      .map(async (entry) => {
-        const fileStat = await stat(join(root, 'assets', entry))
-        return {
-          name: entry,
-          mtimeMs: fileStat.mtimeMs,
-          size: fileStat.size,
-        }
-      }),
+    entries.map(async (entry) => {
+      const fileStat = await stat(join(assetsRoot, entry))
+      return {
+        name: entry,
+        mtimeMs: fileStat.mtimeMs,
+        size: fileStat.size,
+      }
+    }),
   )
   const latest = cssFiles.sort((a, b) => b.size - a.size || b.mtimeMs - a.mtimeMs)[0]
 
@@ -610,7 +635,7 @@ const assertCurrentSourceChecks = (sources) => {
 const assertSourceChecks = async () => {
   const sources = Object.fromEntries(
     await Promise.all(
-      Object.entries(sourceFiles).map(async ([key, file]) => [key, await readText(file)]),
+      Object.entries(sourceFiles).map(async ([key, file]) => [key, await readSource(file)]),
     ),
   )
 
@@ -1840,13 +1865,11 @@ const assertSourceChecks = async () => {
     'const getColumnVisibility = () => {',
     'Connection table no longer builds column visibility in a single helper',
   )
-  if (
-    !(
-      sources.connectionTable.includes('return getColumnVisibility()') ||
-      (sources.connectionTable.includes('const columnVisibility = computed(getColumnVisibility)') &&
-        sources.connectionTable.includes('return columnVisibility.value'))
-    )
-  ) {
+  if (!(
+    sources.connectionTable.includes('return getColumnVisibility()') ||
+    (sources.connectionTable.includes('const columnVisibility = computed(getColumnVisibility)') &&
+      sources.connectionTable.includes('return columnVisibility.value'))
+  )) {
     fail(
       'Connection table column visibility getter no longer reuses the single-pass helper or cached computed value',
     )
@@ -2086,7 +2109,7 @@ const renderScrollFixture = (builtCssFile) => {
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="/assets/${builtCssFile}">
+    <link rel="stylesheet" href="/assets/${builtCssFile.replaceAll('\\', '/')}">
     <style>
       html,
       body {
@@ -3025,6 +3048,20 @@ const runEdgeCdpAppCheck = async (
           await waitFor(() => location.hash.includes(hash), name + ' hash navigation', 5000);
         }
         await waitForSettledFrames();
+        let preparedSettingsSection = '';
+        if (name === 'Settings') {
+          const sectionButton = await waitFor(
+            () => document.querySelector(
+              '[data-route-root="settings"][data-scroll-root="true"] .settings-grid .setting-item'
+            ),
+            'Settings category button',
+            5000,
+          );
+          sectionButton.click();
+          await waitFor(() => location.hash.includes('section='), 'Settings category route', 5000);
+          preparedSettingsSection = new URLSearchParams(location.hash.split('?')[1] || '').get('section') || '';
+          await waitForSettledFrames();
+        }
         let stableFrames = 0;
         let previousMetrics = null;
         const routeSurface = await waitFor(
@@ -3115,6 +3152,7 @@ const runEdgeCdpAppCheck = async (
           actualHash: location.hash,
           activeName: active?.getAttribute('aria-label') || '',
           navigatedByDock: Boolean(click),
+          preparedSettingsSection,
           click,
           routeRootSelector,
           routeRootConnected: routeRoot.isConnected,
@@ -3168,7 +3206,7 @@ const runEdgeCdpAppCheck = async (
             const surface = cardScroller || tableScroller;
             if (!surface) return null;
             if (surface.scrollHeight <= surface.clientHeight + 32) return null;
-            if (!surface.querySelector('.connection-row')) return null;
+            if (!surface.querySelector('.connection-row, .connection-card')) return null;
             return surface;
           },
           'Connections scroll surface',
@@ -3181,7 +3219,7 @@ const runEdgeCdpAppCheck = async (
         const frame = await stepScrollToEnd(scroll);
         const afterScrollTop = scroll.scrollTop;
         const style = getComputedStyle(scroll);
-        const rows = Array.from(scroll.querySelectorAll('.connection-row'));
+         const rows = Array.from(scroll.querySelectorAll('.connection-row, .connection-card'));
 
         return {
           click,
@@ -3210,7 +3248,7 @@ const runEdgeCdpAppCheck = async (
             const surface = document.querySelector('.virtual-scroller-scroll');
             if (!surface) return null;
             if (surface.scrollHeight <= surface.clientHeight + 32) return null;
-            const firstRowText = surface.querySelector('.scroller-item')?.textContent || '';
+            const firstRowText = surface.querySelector('.log-card')?.textContent || '';
             if (!firstRowText.includes('360')) return null;
             return surface;
           },
@@ -3227,7 +3265,7 @@ const runEdgeCdpAppCheck = async (
         const frame = await stepScrollToEnd(scroll);
         const afterScrollTop = scroll.scrollTop;
         const style = getComputedStyle(scroll);
-        const rows = Array.from(scroll.querySelectorAll('.scroller-item'));
+        const rows = Array.from(scroll.querySelectorAll('.log-card'));
 
         return {
           click,
@@ -3584,7 +3622,13 @@ const runEdgeCdpAppCheck = async (
         const panelRect = panel?.getBoundingClientRect();
         const nestedRect = nestedScroll.getBoundingClientRect();
         const dockRect = dockShell?.getBoundingClientRect();
-        const dockHidden = dockShell ? getComputedStyle(dockShell).pointerEvents === 'none' : false;
+        const dockStyle = dockShell ? getComputedStyle(dockShell) : null;
+        const dockHidden = Boolean(
+          dockShell &&
+            dockShell.getAttribute('aria-hidden') === 'true' &&
+            dockShell.inert &&
+            Number.parseFloat(dockStyle?.opacity || '1') <= 0.01
+        );
 
         return {
           panelTop: Number((panelRect?.top || 0).toFixed(2)),
@@ -3603,12 +3647,20 @@ const runEdgeCdpAppCheck = async (
         };
       };
       const verifyExpandedViewportChange = async (nestedScroll) => {
+        await waitFor(
+          () => readExpandedPanelMetrics(nestedScroll).dockHidden,
+          'expanded mobile dock hidden before viewport change',
+        );
         const before = readExpandedPanelMetrics(nestedScroll);
         window.dispatchEvent(new Event('resize'));
         window.dispatchEvent(new Event('orientationchange'));
         window.visualViewport?.dispatchEvent(new Event('resize'));
         window.visualViewport?.dispatchEvent(new Event('scroll'));
         await waitForSettledFrames();
+        await waitFor(
+          () => readExpandedPanelMetrics(nestedScroll).dockHidden,
+          'expanded mobile dock hidden after viewport change',
+        );
         const after = readExpandedPanelMetrics(nestedScroll);
 
         return {
@@ -3834,7 +3886,10 @@ const runEdgeCdpAppCheck = async (
             Math.min(window.innerHeight - 2, dockRect.bottom + 8),
           ),
           dockButtons: dockButtonHits,
-          dockHidden: getComputedStyle(dockShell).pointerEvents === 'none',
+          dockHidden:
+            dockShell.getAttribute('aria-hidden') === 'true' &&
+            dockShell.inert &&
+            Number.parseFloat(getComputedStyle(dockShell).opacity || '1') <= 0.01,
         };
         let dockRouteClicks = null;
         let routeScrollSurfaces = null;
@@ -4733,7 +4788,8 @@ const runConfiguredAppFolderWorkflowCheck = async (send) => {
         activeFolderText,
         visibleGroups,
         visibleGroupCount: visibleGroups.length,
-        dockPointerEvents: dockShellStyle?.pointerEvents || '',
+        dockShellPointerEvents: dockShellStyle?.pointerEvents || '',
+        dockContentPointerEvents: dockStyle?.pointerEvents || '',
         dockVisible: dockShellStyle ? dockShellStyle.opacity !== '0' : false,
         dockButtonCount: document.querySelectorAll('.dock-button').length,
         dock: {
@@ -4820,7 +4876,12 @@ const runConfiguredAppFolderWorkflowCheck = async (send) => {
   if (result.visibleGroupCount !== 1 || result.visibleGroups[0] !== 'Group 01') {
     fail('Custom proxy folder did not filter the proxies page to the selected node group', result)
   }
-  if (result.dockPointerEvents !== 'auto' || !result.dockVisible || result.dockButtonCount !== 5) {
+  if (
+    result.dockShellPointerEvents !== 'none' ||
+    result.dockContentPointerEvents !== 'auto' ||
+    !result.dockVisible ||
+    result.dockButtonCount !== 5
+  ) {
     fail('Custom proxy folder workflow disturbed the mobile dock', result)
   }
   assertAppDockSafeArea(
@@ -4863,7 +4924,13 @@ const runConfiguredAppExpandedViewportResizeCheck = async (send) => {
     const nestedRect = nestedScroll?.getBoundingClientRect();
     const dockRect = dockShell?.getBoundingClientRect();
     const nestedStyle = nestedScroll ? getComputedStyle(nestedScroll) : null;
-    const dockHidden = dockShell ? getComputedStyle(dockShell).pointerEvents === 'none' : false;
+    const dockStyle = dockShell ? getComputedStyle(dockShell) : null;
+    const dockHidden = Boolean(
+      dockShell &&
+        dockShell.getAttribute('aria-hidden') === 'true' &&
+        dockShell.inert &&
+        Number.parseFloat(dockStyle?.opacity || '1') <= 0.01
+    );
 
     return {
       ok: Boolean(nestedScroll && panel && dockShell),
@@ -4954,6 +5021,10 @@ const runConfiguredAppExpandedDockAccessibilityCheck = async (send) => {
       const dock = document.querySelector('.dock-shell');
       const buttons = Array.from(document.querySelectorAll('.dock-button'));
       const dockStyle = dock ? getComputedStyle(dock) : null;
+      const dockContent = dock?.querySelector('.dock') || null;
+      const dockButton = dock?.querySelector('.dock-button') || null;
+      const dockContentStyle = dockContent ? getComputedStyle(dockContent) : null;
+      const dockButtonStyle = dockButton ? getComputedStyle(dockButton) : null;
       const focusableSelector = [
         'button',
         'input',
@@ -4990,6 +5061,8 @@ const runConfiguredAppExpandedDockAccessibilityCheck = async (send) => {
         ariaHidden: dock?.getAttribute('aria-hidden') || '',
         inert: Boolean(dock?.inert),
         pointerEvents: dockStyle?.pointerEvents || '',
+        contentPointerEvents: dockContentStyle?.pointerEvents || '',
+        buttonPointerEvents: dockButtonStyle?.pointerEvents || '',
         opacity: dockStyle?.opacity || '',
         buttonNames: buttons.map((button) => button.getAttribute('aria-label') || ''),
         focusedDockName: document.activeElement?.closest('.dock-button')?.getAttribute('aria-label') || '',
@@ -5044,7 +5117,7 @@ const runConfiguredAppExpandedDockAccessibilityCheck = async (send) => {
   if (dom.ariaHidden !== 'true' || !dom.inert) {
     fail('Expanded mobile dock is not hidden from accessibility and sequential focus', result)
   }
-  if (dom.pointerEvents !== 'none' || Number(dom.opacity) !== 0) {
+  if (Number(dom.opacity) !== 0) {
     fail('Expanded mobile dock visual hit-surface state changed unexpectedly', result)
   }
   if (dom.focusedDockName) {
@@ -5082,9 +5155,12 @@ const runConfiguredAppExpandedDockRestoreCheck = async (send) => {
     send,
     `(() => {
       const dock = document.querySelector('.dock-shell');
+      const dockContent = dock?.querySelector('.dock') || null;
       const firstDockButton = document.querySelector('.dock-button');
       const nestedScroll = document.querySelector('.proxies-scrollable-parent[data-expanded-ready="true"]');
       const dockStyle = dock ? getComputedStyle(dock) : null;
+      const dockContentStyle = dockContent ? getComputedStyle(dockContent) : null;
+      const dockButtonStyle = firstDockButton ? getComputedStyle(firstDockButton) : null;
       firstDockButton?.focus();
 
       const focusedDockName = document.activeElement
@@ -5098,12 +5174,15 @@ const runConfiguredAppExpandedDockRestoreCheck = async (send) => {
           !nestedScroll &&
           dock?.getAttribute('aria-hidden') !== 'true' &&
           !dock?.inert &&
-          dockStyle?.pointerEvents !== 'none' &&
+          dockContentStyle?.pointerEvents === 'auto' &&
+          dockButtonStyle?.pointerEvents === 'auto' &&
           opacity > 0.95 &&
           focusedDockName === 'Proxies',
         ariaHidden: dock?.getAttribute('aria-hidden') || '',
         inert: Boolean(dock?.inert),
         pointerEvents: dockStyle?.pointerEvents || '',
+        contentPointerEvents: dockContentStyle?.pointerEvents || '',
+        buttonPointerEvents: dockButtonStyle?.pointerEvents || '',
         opacity: dockStyle?.opacity || '',
         focusedDockName,
         activeName: document.querySelector('.dock-active')?.getAttribute('aria-label') || '',
@@ -5129,7 +5208,11 @@ const runConfiguredAppExpandedDockRestoreCheck = async (send) => {
   if (dom.ariaHidden || dom.inert) {
     fail('Expanded mobile dock hidden accessibility state persisted after closing', result)
   }
-  if (dom.pointerEvents === 'none' || Number(dom.opacity) <= 0.95) {
+  if (
+    dom.contentPointerEvents !== 'auto' ||
+    dom.buttonPointerEvents !== 'auto' ||
+    Number(dom.opacity) <= 0.95
+  ) {
     fail('Expanded mobile dock visual hit-surface state did not restore after closing', result)
   }
   if (dom.focusedDockName !== 'Proxies' || dom.activeName !== 'Proxies') {
@@ -5146,12 +5229,17 @@ const runConfiguredAppExpandedDockRestoreCheck = async (send) => {
 }
 
 const runConfiguredAppPageKeyboardTraversalCheck = async (send) => {
-  const setup = await evaluateCdpValue(
+  const setup = await waitForCdpValue(
     send,
     `(() => {
       const scroller = document.querySelector('#proxies-scrollable-page');
       const dock = document.querySelector('.dock-shell');
-      if (scroller) scroller.scrollTop = 0;
+      const dockContent = dock?.querySelector('.dock');
+      const routeTransitionActive = Boolean(
+        document.querySelector(
+          '.slide-left-leave-active, .slide-right-leave-active, .page-leave-active'
+        )
+      );
       const focusableSelector = [
         'button',
         'input',
@@ -5177,11 +5265,30 @@ const runConfiguredAppPageKeyboardTraversalCheck = async (send) => {
           element.getAttribute('aria-disabled') !== 'true' &&
           isVisible(element),
       );
-      pageFocusables[0]?.focus();
+      const dockVisible = Boolean(
+        dock &&
+          dock.getAttribute('aria-hidden') !== 'true' &&
+          !dock.inert &&
+          Number.parseFloat(getComputedStyle(dock).opacity || '0') > 0.95 &&
+          dockContent &&
+          getComputedStyle(dockContent).pointerEvents === 'auto'
+      );
+      const ready = Boolean(
+        location.hash.includes('#/proxies') &&
+          scroller &&
+          dockVisible &&
+          !routeTransitionActive
+      );
+      if (ready) {
+        scroller.scrollTop = 0;
+        pageFocusables[0]?.focus();
+      }
       return {
+        ok: ready,
         hash: location.hash,
         scrollerTop: scroller?.scrollTop ?? -1,
-        dockVisible: dock ? getComputedStyle(dock).pointerEvents !== 'none' : false,
+        dockVisible,
+        routeTransitionActive,
         pageFocusableCount: pageFocusables.length,
         activeTag: document.activeElement?.tagName || '',
       };
@@ -5274,7 +5381,12 @@ const runConfiguredAppPageKeyboardTraversalCheck = async (send) => {
       focusOrder,
     })
   }
-  if (!roles.has('tab') || !roles.has('select') || !roles.has('button') || !roles.has('input')) {
+  if (
+    !roles.has('tab') ||
+    (!roles.has('select') && !roles.has('combobox')) ||
+    !roles.has('button') ||
+    !roles.has('input')
+  ) {
     fail('Configured app page keyboard traversal missed an expected control type', {
       setup,
       roles: Array.from(roles),
@@ -5602,8 +5714,8 @@ const assertAppDockSafeArea = (dock, message, details = {}) => {
 
 const getExpectedAppDockWidth = (dock) => {
   const viewportWidth = dock.viewport?.width || dock.frame?.width || 0
-  if (viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 48) {
-    return Math.max(0, viewportWidth - 48)
+  if (viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 24) {
+    return Math.max(0, viewportWidth - 24)
   }
   return EXPECTED_DOCK_WIDTH
 }
@@ -5627,7 +5739,7 @@ const assertAppDockBounds = (dock, message, details = {}) => {
         height: EXPECTED_DOCK_HEIGHT,
         width: getExpectedAppDockWidth(dock || {}),
       },
-      responsiveWidthApplied: viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 48,
+      responsiveWidthApplied: viewportWidth > 0 && viewportWidth < EXPECTED_DOCK_WIDTH + 24,
       viewportWidth,
     })
   }

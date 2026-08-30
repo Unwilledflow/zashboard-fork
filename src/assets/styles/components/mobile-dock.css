@@ -56,8 +56,6 @@
   [data-theme='dark-monet'] .dock-shell .dock,
   [data-theme='dark-daisyui5'] .dock-shell .dock,
   [data-theme='dark-neutral'] .dock-shell .dock,
-  [data-theme='black'] .dock-shell .dock,
-  [data-theme='business'] .dock-shell .dock,
   [data-theme='night'] .dock-shell .dock,
   [data-theme='dim'] .dock-shell .dock,
   [data-theme='dracula'] .dock-shell .dock,
@@ -115,14 +113,6 @@
     padding-bottom: 0 !important;
     scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
     overscroll-behavior-y: contain;
-  }
-
-  /* This lives inside the scroll surface, so the last card can clear the
-     fixed dock without adding bottom padding to the page root. */
-  #proxies-scrollable-page .mobile-dock-scroll-spacer {
-    width: 100%;
-    min-height: 1px;
-    pointer-events: none;
   }
 
   #proxies-scrollable-page .mobile-proxy-modal-panel {

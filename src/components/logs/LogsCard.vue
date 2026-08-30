@@ -1,9 +1,5 @@
 <template>
-  <div
-    class="log-card flex flex-col gap-1.5 px-3.5 py-2.5 text-sm transition-colors"
-    :class="connectionID && 'cursor-pointer'"
-    @click="connectionID && emits('connectionClick', connectionID)"
-  >
+  <div class="log-card flex flex-col gap-1.5 px-3.5 py-2.5 text-sm transition-colors">
     <div class="flex items-center gap-2">
       <span
         class="text-base-content/35 text-[11px] font-medium tabular-nums"
@@ -45,27 +41,15 @@
 </template>
 
 <script setup lang="ts">
-import { can } from '@/assembly/backend'
 import HighlightText from '@/components/common/HighlightText.vue'
 import { LOG_LEVEL } from '@/constant'
-import { getLogConnectionID, logFilter } from '@/store/logs'
+import { logFilter } from '@/store/logs'
 import type { LogWithSeq } from '@/types'
 import { computed } from 'vue'
 
 const props = defineProps<{
   log: LogWithSeq
-  connectionDetailDisabled?: boolean
 }>()
-
-const emits = defineEmits<{
-  (e: 'connectionClick', connectionID: string): void
-}>()
-
-const connectionID = computed(() => {
-  if (!can('logConnectionDetail') || props.connectionDetailDisabled) return null
-
-  return getLogConnectionID(props.log.payload)
-})
 
 const seqWithPadding = computed(() => {
   return props.log.seq.toString().padStart(2, '0')

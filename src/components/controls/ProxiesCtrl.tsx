@@ -1,6 +1,4 @@
-import { can } from '@/assembly/backend'
 import { configs, updateConfigs } from '@/assembly/config'
-import { disconnectByIdAPI } from '@/assembly/connections'
 import {
   allProxiesLatencyTest,
   fetchProxies,
@@ -16,7 +14,6 @@ import { isProxyNodeSearchMode, toggleProxySearchMode } from '@/composables/prox
 import { useCtrlsBar } from '@/composables/useCtrlsBar'
 import { PROXY_SORT_TYPE, PROXY_TAB_TYPE, ROUTE_NAME, SETTINGS_MENU_KEY } from '@/constant'
 import { getMinCardWidth } from '@/helper/utils'
-import { activeConnections } from '@/store/connections'
 import { isProxyFolderModeActive } from '@/store/proxyFolders'
 import {
   automaticDisconnection,
@@ -48,6 +45,7 @@ import { useRouter } from 'vue-router'
 import CtrlsBar from '../common/CtrlsBar.vue'
 import DialogWrapper from '../common/DialogWrapper.vue'
 import SegmentedControl from '../common/SegmentedControl.vue'
+import SelectInput from '../common/SelectInput.vue'
 import TextInput from '../common/TextInput.vue'
 import FolderTopBar from '../proxies/folders/FolderTopBar.vue'
 
@@ -91,16 +89,8 @@ export default defineComponent({
       return every(modeList.value, (mode) => defaultModes.includes(mode.toLowerCase()))
     })
 
-    const handlerModeChange = (e: Event) => {
-      const mode = (e.target as HTMLSelectElement).value
+    const handlerModeChange = (mode: string) => {
       updateConfigs({ mode })
-      if (can('disconnectOnModeChange') && automaticDisconnection.value) {
-        activeConnections.value.forEach((connection) => {
-          if (connection.rule.includes('clash_mode')) {
-            disconnectByIdAPI(connection.id)
-          }
-        })
-      }
     }
 
     const handlerClickLatencyTestAll = async () => {
@@ -166,39 +156,27 @@ export default defineComponent({
         </button>
       )
       const modeSelect = configs.value && (
-        <select
+        <SelectInput
           class={['select select-sm', isLargeCtrlsBar.value ? 'min-w-40' : 'min-w-24']}
-          v-model={configs.value.mode}
-          onChange={handlerModeChange}
-        >
-          {modeList.value.map((mode) => {
-            return (
-              <option
-                key={mode}
-                value={mode}
-              >
-                {needTranslateModes.value ? t(mode.toLowerCase()) : mode}
-              </option>
-            )
-          })}
-        </select>
+          modelValue={configs.value.mode}
+          onUpdate:modelValue={(value) => (configs.value!.mode = value as string)}
+          onChange={(value) => handlerModeChange(value as string)}
+          options={modeList.value.map((value) => ({
+            value,
+            label: needTranslateModes.value ? t(value.toLowerCase()) : value,
+          }))}
+        />
       )
       const sort = (
-        <select
+        <SelectInput
           class={['select select-sm']}
-          v-model={proxySortType.value}
-        >
-          {Object.values(PROXY_SORT_TYPE).map((type) => {
-            return (
-              <option
-                key={type}
-                value={type}
-              >
-                {t(type)}
-              </option>
-            )
-          })}
-        </select>
+          modelValue={proxySortType.value}
+          onUpdate:modelValue={(value) => (proxySortType.value = value as PROXY_SORT_TYPE)}
+          options={Object.values(PROXY_SORT_TYPE).map((value) => ({
+            value,
+            label: t(value),
+          }))}
+        />
       )
 
       const latencyTestAll = (
@@ -378,14 +356,13 @@ export default defineComponent({
                   </div>
                 </div>
               </div>
-              <div class="divider m-0"></div>
               <button
                 class="btn btn-block"
                 onClick={() => {
                   settingsModel.value = false
                   router.push({
                     name: ROUTE_NAME.settings,
-                    query: { scrollTo: SETTINGS_MENU_KEY.proxies },
+                    query: { section: SETTINGS_MENU_KEY.proxies },
                   })
                 }}
               >

@@ -1,5 +1,5 @@
 // 组装层 · connections 门面。连接流、断连/封锁动作,以及「原始连接数据 → view 字段」的
-// 访问器与 getConnectionDisplayValue,都按后端类型动态路由到对应实现。
+// 访问器与 getConnectionDisplayValue,按后端类型路由实现。
 import { Channel, channel } from '@/assembly/backend'
 import { CONNECTIONS_TABLE_ACCESSOR_KEY } from '@/constant'
 import type { Connection } from '@/types'
@@ -17,10 +17,9 @@ export const disconnectAllAPI = () => backend().disconnectAllAPI()
 
 export const fetchConnectionsAPI = () => backend().fetchConnectionsAPI()
 
-// 当前后端的连接字段访问器(直接读取原始数据,不做 clash 形状化)。
+// 连接字段访问器(直接读取原始数据)。
 export const connectionAccessor = () => backend().connectionAccessor
 
-// 动态选用当前后端的 getConnectionDisplayValue。
 export const getConnectionDisplayValue = (
   connection: Connection,
   key: CONNECTIONS_TABLE_ACCESSOR_KEY,

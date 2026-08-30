@@ -11,7 +11,7 @@ import { GLOBAL, PROXY_TAB_TYPE } from '@/constant'
 import { isHiddenGroup } from '@/helper'
 import { groupsInActiveFolder, isProxyFolderModeActive } from '@/store/proxyFolders'
 import { customGlobalNode, displayGlobalByMode, manageHiddenGroup } from '@/store/settings'
-import { isEmpty } from 'lodash-es'
+import { isEmpty } from 'lodash'
 import { computed, ref } from 'vue'
 import {
   isProxyNodeSearchMode,
@@ -55,7 +55,7 @@ const getRenderProxyGroups = () => {
     return filterProxyGroups(proxyGroupList.value)
   }
 
-  // sing-box 没有 GLOBAL 组,仅在其确实存在时才追加,避免渲染空组崩溃。
+  // 并非所有内核都有 GLOBAL 组,仅在其确实存在时才追加,避免渲染空组崩溃。
   const globalGroups = proxyMap.value[GLOBAL] ? [GLOBAL] : []
   return filterProxyGroups([...proxyGroupList.value, ...globalGroups])
 }

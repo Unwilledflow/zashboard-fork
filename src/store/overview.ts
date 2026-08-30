@@ -36,12 +36,7 @@ export const uploadSpeedHistory = shallowRef(makeInitValue())
 let cancel: (() => void) | undefined
 
 export const initSatistic = () => {
-  cancel?.()
-
-  downloadSpeedHistory.value = makeInitValue()
-  uploadSpeedHistory.value = makeInitValue()
-  memoryHistory.value = makeInitValue()
-  connectionsHistory.value = makeInitValue()
+  stopSatistic()
 
   const { data: memoryWsData, close: memoryWsClose } = fetchMemoryAPI<{
     inuse: number
@@ -85,8 +80,8 @@ export const initSatistic = () => {
 
       downloadSpeed.value = data.down
       uploadSpeed.value = data.up
-      // sing-box 的总量随统计流下发;clash 的总量由连接 WS 消息携带,
-      // 在 store/connections 写入,此处字段缺失时不覆盖。
+      // 总量由连接 WS 消息携带,在 store/connections 写入;
+      // 统计流带上这两个字段时才以它为准,缺失时不覆盖。
       if (data.downTotal != null && data.upTotal != null) {
         downloadTotal.value = data.downTotal
         uploadTotal.value = data.upTotal
@@ -111,7 +106,17 @@ export const initSatistic = () => {
   }
 }
 
+// 结束流时一并归零。这些标量原先谁也不重置,只被下一条消息覆盖 —— 新后端连不上时,
+// 侧栏与概览会一直显示上一个后端的速率 / 内存(见 store/connections 的同类注释)。
 export const stopSatistic = () => {
   cancel?.()
   cancel = undefined
+  memory.value = 0
+  goroutines.value = 0
+  downloadSpeed.value = 0
+  uploadSpeed.value = 0
+  downloadSpeedHistory.value = makeInitValue()
+  uploadSpeedHistory.value = makeInitValue()
+  memoryHistory.value = makeInitValue()
+  connectionsHistory.value = makeInitValue()
 }

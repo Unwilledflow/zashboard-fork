@@ -19,12 +19,15 @@
 </template>
 
 <script setup lang="ts">
+import { setConnectionGeoIPEnabled } from '@/api/connectionGeoip'
 import ErrorBoundary from '@/components/common/ErrorBoundary.vue'
 import ConnectionDetails from '@/components/connections/ConnectionDetails.vue'
 import ConnectionCtrl from '@/components/controls/ConnectionCtrl.tsx'
 import { usePaddingForViews } from '@/composables/paddingViews'
-import { isConnectionCard } from '@/store/settings'
-import { defineAsyncComponent } from 'vue'
+import { CONNECTIONS_TABLE_ACCESSOR_KEY } from '@/constant'
+import { connectionCardGroupKey } from '@/store/connections'
+import { connectionCardLines, connectionTableColumns, isConnectionCard } from '@/store/settings'
+import { computed, defineAsyncComponent, onScopeDispose, watch } from 'vue'
 
 const ConnectionCardList = defineAsyncComponent(
   () => import('@/components/connections/ConnectionCardList.vue'),
@@ -37,6 +40,16 @@ const { padding } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,
 })
+
+const isGeoIPVisible = computed(() =>
+  isConnectionCard.value
+    ? connectionCardGroupKey.value === CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP ||
+      connectionCardLines.value.some((line) => line.includes(CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP))
+    : connectionTableColumns.value.includes(CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP),
+)
+
+watch(isGeoIPVisible, setConnectionGeoIPEnabled, { immediate: true })
+onScopeDispose(() => setConnectionGeoIPEnabled(false))
 </script>
 
 <style>

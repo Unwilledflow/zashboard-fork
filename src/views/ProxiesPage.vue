@@ -40,12 +40,6 @@
           :name="name"
         />
       </div>
-      <div
-        v-if="isMiddleScreen"
-        class="mobile-dock-scroll-spacer"
-        :style="mobileDockScrollSpacerStyle"
-        aria-hidden="true"
-      />
     </div>
     <ProxyGroupChainModal />
   </div>
@@ -83,9 +77,6 @@ const { paddingTop, paddingBottom } = usePaddingForViews({
 const scrollPaddingStyle = computed(() => ({
   paddingTop: isMiddleScreen.value ? `${paddingTop.value}px` : undefined,
   scrollPaddingBottom: isMiddleScreen.value ? `${paddingBottom.value}px` : undefined,
-}))
-const mobileDockScrollSpacerStyle = computed(() => ({
-  height: `${paddingBottom.value + 16}px`,
 }))
 const renderPageItems = renderProxiesPageItems
 const proxiesRef = ref()

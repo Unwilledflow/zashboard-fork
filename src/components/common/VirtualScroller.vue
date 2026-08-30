@@ -14,8 +14,7 @@
       <div
         :class="['absolute top-3 right-3 left-3', contentClass]"
         :style="{
-          top: `${paddingTop + 12}px`,
-          height: `${virtualContentSize}px`,
+          transform: `translateY(${virtualRows[0]?.start ?? 0}px)`,
         }"
       >
         <!--
@@ -71,14 +70,13 @@ const props = withDefaults(
     size?: number
     overscan?: number
     contentClass?: string
-    dynamicSize?: boolean
+    getItemKey?: (item: unknown, index: number) => string | number
   }>(),
   {
     data: () => [],
     size: 64,
     overscan: 8,
     contentClass: '',
-    dynamicSize: false,
   },
 )
 
@@ -87,6 +85,7 @@ const virtualOptions = computed(() => {
     count: props.data.length,
     getScrollElement: () => parentRef.value,
     estimateSize: () => props.size,
+    getItemKey: (index: number) => props.getItemKey?.(props.data[index], index) ?? index,
     overscan: props.overscan,
     paddingStart: paddingTop.value,
     paddingEnd: paddingBottom.value + 24,
@@ -96,9 +95,6 @@ const virtualOptions = computed(() => {
 const rowVirtualizer = useVirtualizer(virtualOptions)
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
-const virtualContentSize = computed(() =>
-  Math.max(0, totalSize.value - paddingTop.value - paddingBottom.value - 24),
-)
 const pendingMeasureElements = new Set<Element>()
 let measureFrame: number | undefined
 

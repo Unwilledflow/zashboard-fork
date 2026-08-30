@@ -34,7 +34,6 @@
       no-padding
       :title="`${t('sameConnectionLogs')} (${connectionLogID})`"
     >
-      <!-- 弹窗底色本身就是 base-100，垫一层 base-200 才能让卡片之间的间距看得出来 -->
       <div class="bg-base-200/70 flex flex-col gap-2.5 p-2.5">
         <div
           v-for="log in connectionLogs"
@@ -59,15 +58,9 @@ import LogsCard from '@/components/logs/LogsCard.vue'
 import LogsTable from '@/components/logs/LogsTable.vue'
 import { usePaddingForViews } from '@/composables/paddingViews'
 import { LIST_DISPLAY_STYLE } from '@/constant'
+import { stripAnsi } from '@/helper/ansi'
 import { toSearchRegex } from '@/helper/search'
-import {
-  getLogConnectionID,
-  logFilter,
-  logFilterEnabled,
-  logFilterRegex,
-  logTypeFilter,
-  logs,
-} from '@/store/logs'
+import { logFilter, logFilterEnabled, logFilterRegex, logTypeFilter, logs } from '@/store/logs'
 import { logDisplayStyle } from '@/store/settings'
 import type { LogWithSeq } from '@/types'
 import { computed, ref } from 'vue'
@@ -117,6 +110,9 @@ const renderLogs = computed(() => {
 
 const connectionLogID = ref('')
 const connectionLogsDialogVisible = ref(false)
+const getLogConnectionID = (payload: string) => {
+  return stripAnsi(payload).match(/^\[(\d+)\s[^\]]*\]/)?.[1] ?? null
+}
 const connectionLogs = computed(() => {
   if (!connectionLogID.value) return []
 

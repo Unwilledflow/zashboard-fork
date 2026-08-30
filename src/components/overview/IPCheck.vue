@@ -42,44 +42,60 @@
     </div>
 
     <div class="mt-3 flex flex-col gap-3">
-      <!-- China IP -->
       <div>
-        <div class="text-base-content/60 text-xs">ipip.net</div>
-        <div class="mt-0.5 text-sm">
+        <SelectInput
+          v-model="ipCheckPrimaryAPI"
+          class="select-ghost select-xs h-6 min-h-6 w-auto border-0"
+          :aria-label="`${t('IPInfoAPI')} 1`"
+          :options="apiOptions"
+        />
+        <div class="mt-1 text-sm">
           <span
             :class="
-              ipForChina.ip[0] === t('testFailed') ? 'text-state-danger' : 'text-base-content/40'
+              ipCheckPrimaryResult.ip[0] === t('testFailed')
+                ? 'text-state-danger'
+                : 'text-base-content/40'
             "
           >
-            {{ showPrivacy ? ipForChina.ipWithPrivacy[0] : ipForChina.ip[0] }}
+            {{ showPrivacy ? ipCheckPrimaryResult.ipWithPrivacy[0] : ipCheckPrimaryResult.ip[0] }}
           </span>
           <span
-            v-if="ipForChina.ip[1]"
+            v-if="ipCheckPrimaryResult.ip[1]"
             class="text-base-content/60 text-xs"
           >
-            ({{ showPrivacy ? ipForChina.ipWithPrivacy[1] : ipForChina.ip[1] }})
+            ({{ showPrivacy ? ipCheckPrimaryResult.ipWithPrivacy[1] : ipCheckPrimaryResult.ip[1] }})
           </span>
         </div>
       </div>
 
       <div class="border-base-content/5 border-t" />
 
-      <!-- Global IP -->
       <div>
-        <div class="text-base-content/60 text-xs">{{ IPInfoAPI }}</div>
-        <div class="mt-0.5 text-sm">
+        <SelectInput
+          v-model="ipCheckSecondaryAPI"
+          class="select-ghost select-xs h-6 min-h-6 w-auto border-0"
+          :aria-label="`${t('IPInfoAPI')} 2`"
+          :options="apiOptions"
+        />
+        <div class="mt-1 text-sm">
           <span
             :class="
-              ipForGlobal.ip[0] === t('testFailed') ? 'text-state-danger' : 'text-base-content/40'
+              ipCheckSecondaryResult.ip[0] === t('testFailed')
+                ? 'text-state-danger'
+                : 'text-base-content/40'
             "
           >
-            {{ showPrivacy ? ipForGlobal.ipWithPrivacy[0] : ipForGlobal.ip[0] }}
+            {{
+              showPrivacy ? ipCheckSecondaryResult.ipWithPrivacy[0] : ipCheckSecondaryResult.ip[0]
+            }}
           </span>
           <span
-            v-if="ipForGlobal.ip[1]"
+            v-if="ipCheckSecondaryResult.ip[1]"
             class="text-base-content/60 text-xs"
           >
-            ({{ showPrivacy ? ipForGlobal.ipWithPrivacy[1] : ipForGlobal.ip[1] }})
+            ({{
+              showPrivacy ? ipCheckSecondaryResult.ipWithPrivacy[1] : ipCheckSecondaryResult.ip[1]
+            }})
           </span>
         </div>
       </div>
@@ -88,107 +104,128 @@
 </template>
 
 <script setup lang="ts">
-import { getIPFromIpipnetAPI, getIPInfo } from '@/api/geoip'
-import { ipForChina, ipForGlobal } from '@/composables/overview'
+import SelectInput from '@/components/common/SelectInput.vue'
+import { getPublicIPInfo, type IPInfo } from '@/api/geoip'
+import {
+  ipCheckPrimaryResult,
+  ipCheckSecondaryResult,
+  type IPCheckResult,
+} from '@/composables/overview'
+import { IP_INFO_API } from '@/constant'
 import { useTooltip } from '@/helper/tooltip'
-import { autoIPCheck, IPInfoAPI } from '@/store/settings'
+import { autoIPCheck, ipCheckPrimaryAPI, ipCheckSecondaryAPI } from '@/store/settings'
 import { BoltIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import * as ipaddr from 'ipaddr.js'
+import type { Ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 const showPrivacy = ref(false)
-const isCheckingIP = ref(false)
+const pendingRequestCount = ref(0)
+const isCheckingIP = computed(() => pendingRequestCount.value > 0)
 const { showTip } = useTooltip()
 const handlerShowPrivacyTip = (e: Event) => {
   showTip(e, t('ipScreenshotTip'))
 }
+const apiOptions = Object.values(IP_INFO_API).map((value) => ({ value, label: value }))
 
-const QUERYING_IP_INFO = {
+type Slot = 'primary' | 'secondary'
+const requestIDs: Record<Slot, number> = { primary: 0, secondary: 0 }
+
+const queryingResult = (api: IP_INFO_API): IPCheckResult => ({
+  api,
   ip: [t('getting'), ''],
   ipWithPrivacy: [t('getting'), ''],
-}
+  info: null,
+})
 
-const FAILED_IP_INFO = {
+const failedResult = (api: IP_INFO_API): IPCheckResult => ({
+  api,
   ip: [t('testFailed'), ''],
   ipWithPrivacy: [t('testFailed'), ''],
+  info: null,
+})
+
+const maskIP = (value: string) => {
+  if (!ipaddr.isValid(value)) return '***.***.***.***'
+
+  const address = ipaddr.parse(value)
+
+  if (address.kind() === 'ipv4') return '***.***.***.***'
+
+  const parts = address.toNormalizedString().split(':')
+  return `${parts[0]}:${parts[1]}:****:****`
 }
 
-let ipCheckController: AbortController | undefined
-let ipCheckSeq = 0
+const distinct = (values: string[]) => [
+  ...new Set(values.map((value) => value.trim()).filter(Boolean)),
+]
 
-const isAbortError = (error: unknown) => {
-  return error instanceof DOMException && error.name === 'AbortError'
+const displayLabel = (info: IPInfo, api: IP_INFO_API) => {
+  if (api === IP_INFO_API.IPIP) {
+    return distinct([info.country, info.region, info.city, info.organization]).join(' ')
+  }
+
+  return distinct([info.country, info.organization]).join(' ') || info.ip
+}
+
+const successResult = (info: IPInfo, api: IP_INFO_API): IPCheckResult => {
+  const label = displayLabel(info, api)
+  const privateLabel = api === IP_INFO_API.IPIP ? `${info.country || '**'} ** ** **` : label
+
+  return {
+    api,
+    ipWithPrivacy: [label, info.ip],
+    ip: [privateLabel, maskIP(info.ip)],
+    info,
+  }
+}
+
+const querySlot = async (slot: Slot, apiRef: Ref<IP_INFO_API>, resultRef: Ref<IPCheckResult>) => {
+  const api = apiRef.value
+  const requestID = ++requestIDs[slot]
+  resultRef.value = queryingResult(api)
+  pendingRequestCount.value++
+
+  try {
+    const info = await getPublicIPInfo(api)
+
+    if (requestID !== requestIDs[slot] || api !== apiRef.value) return
+    resultRef.value = successResult(info, api)
+  } catch {
+    if (requestID !== requestIDs[slot] || api !== apiRef.value) return
+    resultRef.value = failedResult(api)
+  } finally {
+    pendingRequestCount.value--
+  }
 }
 
 const getIPs = () => {
-  ipCheckController?.abort()
-  const controller = new AbortController()
-  const checkSeq = ++ipCheckSeq
-  ipCheckController = controller
-  isCheckingIP.value = true
-
-  ipForChina.value = {
-    ...QUERYING_IP_INFO,
-  }
-  ipForGlobal.value = {
-    ...QUERYING_IP_INFO,
-  }
-
-  const isCurrentCheck = () => checkSeq === ipCheckSeq && ipCheckController === controller
-
-  const globalIPTask = getIPInfo('', controller.signal)
-    .then((res) => {
-      if (!isCurrentCheck()) return
-      ipForGlobal.value = {
-        ipWithPrivacy: [`${res.country} ${res.organization}`, res.ip],
-        ip: [`${res.country} ${res.organization}`, '***.***.***.***'],
-      }
-    })
-    .catch((error) => {
-      if (!isCurrentCheck() || isAbortError(error)) return
-      ipForGlobal.value = {
-        ...FAILED_IP_INFO,
-      }
-    })
-
-  const chinaIPTask = getIPFromIpipnetAPI(controller.signal)
-    .then((res) => {
-      if (!isCurrentCheck()) return
-      ipForChina.value = {
-        ipWithPrivacy: [res.data.location.join(' '), res.data.ip],
-        ip: [`${res.data.location[0]} ** ** **`, '***.***.***.***'],
-      }
-    })
-    .catch((error) => {
-      if (!isCurrentCheck() || isAbortError(error)) return
-      ipForChina.value = {
-        ...FAILED_IP_INFO,
-      }
-    })
-
-  void Promise.allSettled([globalIPTask, chinaIPTask]).then(() => {
-    if (!isCurrentCheck()) return
-    isCheckingIP.value = false
-    ipCheckController = undefined
-  })
+  void querySlot('primary', ipCheckPrimaryAPI, ipCheckPrimaryResult)
+  void querySlot('secondary', ipCheckSecondaryAPI, ipCheckSecondaryResult)
 }
 
-watch(IPInfoAPI, () => {
-  if ([ipForChina, ipForGlobal].some((item) => item.value.ip.length !== 0)) {
-    getIPs()
-  }
-})
+watch(ipCheckPrimaryAPI, () => void querySlot('primary', ipCheckPrimaryAPI, ipCheckPrimaryResult))
+watch(
+  ipCheckSecondaryAPI,
+  () => void querySlot('secondary', ipCheckSecondaryAPI, ipCheckSecondaryResult),
+)
 
 onMounted(() => {
-  if (autoIPCheck.value && [ipForChina, ipForGlobal].some((item) => item.value.ip.length === 0)) {
-    getIPs()
-  }
-})
+  if (!autoIPCheck.value) return
 
-onBeforeUnmount(() => {
-  ipCheckController?.abort()
-  ipCheckSeq += 1
-  ipCheckController = undefined
+  if (
+    ipCheckPrimaryResult.value.ip.length === 0 ||
+    ipCheckPrimaryResult.value.api !== ipCheckPrimaryAPI.value
+  ) {
+    void querySlot('primary', ipCheckPrimaryAPI, ipCheckPrimaryResult)
+  }
+  if (
+    ipCheckSecondaryResult.value.ip.length === 0 ||
+    ipCheckSecondaryResult.value.api !== ipCheckSecondaryAPI.value
+  ) {
+    void querySlot('secondary', ipCheckSecondaryAPI, ipCheckSecondaryResult)
+  }
 })
 </script>

@@ -3,7 +3,13 @@ import {
   fetchConnectionsAPI,
   getConnectionVisibleSearchValues,
 } from '@/assembly/connections'
-import { CONNECTION_TAB_TYPE, SORT_DIRECTION, SORT_TYPE } from '@/constant'
+import {
+  CONNECTION_TAB_TYPE,
+  SORT_DIRECTION,
+  SORT_TYPE,
+  isConnectionGroupableKey,
+  type ConnectionGroupableKey,
+} from '@/constant'
 import {
   getChainsStringFromConnection,
   getConnectionDownload,
@@ -17,8 +23,9 @@ import {
   getNetworkTypeFromConnection,
 } from '@/helper'
 import { toSearchRegex } from '@/helper/search'
+import { useStorage } from '@/helper/storage'
 import type { Connection } from '@/types'
-import { useStorage, watchOnce } from '@vueuse/core'
+import { watchOnce } from '@vueuse/core'
 import dayjs from 'dayjs'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { initAggregatedDataMap, saveConnectionHistory } from './connHistory'
@@ -41,6 +48,18 @@ export const connectionSortDirection = useStorage<SORT_DIRECTION>(
   'config/connection-sort-direction',
   SORT_DIRECTION.ASC,
 )
+export const connectionCardGroupKey = useStorage<ConnectionGroupableKey | null>(
+  'config/connection-card-group-key',
+  null,
+)
+
+// 导入配置或旧版本遗留值不能进入分组读取器，否则可能把非展示列当成 accessor 使用。
+if (
+  connectionCardGroupKey.value !== null &&
+  !isConnectionGroupableKey(connectionCardGroupKey.value)
+) {
+  connectionCardGroupKey.value = null
+}
 
 export const quickFilterRegex = useStorage<string>('config/quick-filter-regex', 'direct|dns-out')
 export const quickFilterEnabled = useStorage<boolean>('config/quick-filter-enabled', false)
@@ -53,19 +72,14 @@ export const activeConnections = shallowRef<Connection[]>([])
 export const closedConnections = shallowRef<Connection[]>([])
 export const isPaused = ref(false)
 
-// 内核自启动的上/下行总量。clash 随连接 WS 消息携带,在下方快照 watch 写入;
-// sing-box 的连接流不带总量,由 status 统计流经 store/overview 的 traffic watch 写入。
+// 内核自启动的上/下行总量,随连接 WS 消息携带,在下方快照 watch 写入。
 export const downloadTotal = ref(0)
 export const uploadTotal = ref(0)
 
 let cancel: (() => void) | undefined
 
 export const initConnections = () => {
-  cancel?.()
-  activeConnections.value = []
-  closedConnections.value = []
-  downloadTotal.value = 0
-  uploadTotal.value = 0
+  stopConnections()
   initAggregatedDataMap()
   // active(已带瞬时速率)与 closed(本拍新关闭增量)均由各后端 assembly 算好,store 只消费。
   const ws = fetchConnectionsAPI()
@@ -98,7 +112,8 @@ export const initConnections = () => {
           const start = dayjs(getConnectionStart(conn))
 
           if (now.diff(start, 'minute') > autoDisconnectIdleUDPTime.value) {
-            disconnectByIdAPI(conn.id)
+            // 后台自动清理,不是用户点的,失败不打扰
+            disconnectByIdAPI(conn.id).catch(() => {})
           }
         })
     })
@@ -110,9 +125,16 @@ export const initConnections = () => {
   }
 }
 
+// 结束连接流并丢弃数据。两件事必须一起做:上一个后端的连接只要活过后端切换的
+// 那一帧,就会冒充新后端的数据留在表格里。所以清空要与切换同步发生,
+// 不能等新流建起来。
 export const stopConnections = () => {
   cancel?.()
   cancel = undefined
+  activeConnections.value = []
+  closedConnections.value = []
+  downloadTotal.value = 0
+  uploadTotal.value = 0
 }
 
 const isDesc = computed(() => {
@@ -131,7 +153,7 @@ const sortKeyFunctionMap: Record<SORT_TYPE, (connection: Connection) => string |
   [SORT_TYPE.SOURCE_IP]: getConnectionSourceIP,
   [SORT_TYPE.TYPE]: getNetworkTypeFromConnection,
   [SORT_TYPE.CONNECT_TIME]: (connection) => {
-    // clash 的 start 是 ISO 串,sing-box 已是数值时间戳
+    // start 是 ISO 串
     const start = getConnectionStart(connection)
 
     if (typeof start === 'number') {
