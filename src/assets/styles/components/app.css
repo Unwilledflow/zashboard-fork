@@ -6,7 +6,39 @@
 /* ---------- 通用容器 ---------- */
 
 @utility base-container {
-  @apply bg-base-100 overflow-hidden rounded-xl shadow-xs;
+  @apply bg-base-100 overflow-hidden rounded-xl;
+  border: 0.5px solid var(--color-base-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+[data-theme='light'] .base-container,
+[data-theme='light'] .card,
+[data-theme='light'] .collapse {
+  border-color: rgb(15 23 42 / 0.06);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+}
+
+[data-theme='light'] .home-page-surface,
+[data-theme='light'] .home-page {
+  background: #f7f8fa;
+}
+
+[data-theme='light'] .sidebar {
+  background: color-mix(in srgb, #ffffff 92%, transparent);
+  border-color: rgb(15 23 42 / 0.06);
+}
+
+[data-theme='light'] .sidebar-tab-indicator {
+  background: color-mix(in srgb, var(--color-primary) 10%, #ffffff);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+[data-theme='light'] .dock {
+  background: rgb(255 255 255 / 0.82) !important;
+  box-shadow:
+    0 8px 24px rgb(15 23 42 / 0.08),
+    0 1px 3px rgb(15 23 42 / 0.04),
+    inset 0 0 0 0.5px rgb(15 23 42 / 0.06) !important;
 }
 
 /* ---------- 底部 dock ---------- */
@@ -210,6 +242,113 @@
   box-shadow: none;
 }
 
+.sidebar-tab-idle {
+  color: color-mix(in srgb, var(--color-base-content) 72%, transparent);
+  transition:
+    color 0.18s var(--ios-ease, ease),
+    opacity 0.18s var(--ios-ease, ease);
+}
+
+.sidebar-tab-idle:hover {
+  color: var(--color-base-content);
+}
+
+.sidebar-tab-indicator {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-primary) 16%, var(--color-base-100));
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--color-primary) 22%, transparent),
+    0 1px 2px rgb(15 23 42 / 0.06);
+}
+
+.sidebar-tab-active {
+  color: var(--color-primary) !important;
+  font-weight: 600;
+}
+
+.sidebar-stats {
+  background: color-mix(in srgb, var(--color-base-content) 4%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--color-base-content) 6%, transparent);
+}
+
+.sidebar-stat-cell {
+  background: color-mix(in srgb, var(--color-base-100) 72%, transparent);
+  transition: background-color 0.18s var(--ios-ease, ease);
+}
+
+.sidebar-stat-cell:hover {
+  background: color-mix(in srgb, var(--color-base-100) 92%, transparent);
+}
+
+/* ---------- 主内容区 ---------- */
+
+.home-page-surface {
+  background: var(--color-base-200);
+}
+
+/* ---------- Setup 页 ---------- */
+
+.setup-page {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(
+      700px 360px at 18% 12%,
+      color-mix(in srgb, var(--color-primary) 12%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      640px 340px at 82% 78%,
+      color-mix(in srgb, var(--color-info) 10%, transparent),
+      transparent 58%
+    ),
+    var(--color-base-200);
+}
+
+.setup-page-orb {
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+  border-radius: 999px;
+  filter: blur(40px);
+  opacity: 0.55;
+}
+
+.setup-page-orb--a {
+  top: 12%;
+  left: 10%;
+  width: min(280px, 40vw);
+  height: min(280px, 40vw);
+  background: color-mix(in srgb, var(--color-primary) 28%, transparent);
+}
+
+.setup-page-orb--b {
+  right: 8%;
+  bottom: 14%;
+  width: min(240px, 36vw);
+  height: min(240px, 36vw);
+  background: color-mix(in srgb, var(--color-info) 24%, transparent);
+}
+
+.setup-card {
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 18px 48px rgb(15 23 42 / 0.08),
+    inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.setup-backend-item {
+  border: 0.5px solid transparent;
+  background: color-mix(in srgb, var(--color-base-content) 3%, transparent);
+}
+
+.setup-backend-item:hover {
+  border-color: color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  background: color-mix(in srgb, var(--color-base-content) 6%, transparent);
+}
+
 /* ---------- 设置页 ---------- */
 
 .settings-section-label {
@@ -217,9 +356,9 @@
   color: color-mix(in srgb, var(--color-base-content) 40%, transparent);
 }
 .settings-grid {
-  @apply bg-base-100/90 grid grid-cols-1 overflow-hidden rounded-2xl;
+  @apply bg-base-100 grid grid-cols-1 overflow-hidden rounded-xl;
   border: 0.5px solid var(--color-base-border);
-  box-shadow: var(--ios-card-shadow);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
 }
 .setting-item {
   @apply flex min-h-12 items-center gap-3 px-4;
@@ -237,6 +376,88 @@
       @apply text-base-content/40 inline-block;
     }
   }
+}
+
+.settings-edit-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--color-base-100) 92%, transparent);
+  border-bottom: 0.5px solid color-mix(in srgb, var(--color-base-content) 8%, transparent);
+}
+
+.settings-category {
+  scroll-margin-top: 72px;
+}
+
+/* ---------- 代理节点卡 ---------- */
+
+.proxy-node-card {
+  border-radius: 14px;
+  border: 0.5px solid transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.proxy-node-card--idle {
+  background: color-mix(in srgb, var(--color-base-200) 92%, transparent);
+  border-color: color-mix(in srgb, var(--color-base-content) 5%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proxy-node-card--idle:hover {
+    background: color-mix(in srgb, var(--color-base-300) 50%, var(--color-base-200));
+    border-color: color-mix(in srgb, var(--color-base-content) 10%, transparent);
+  }
+}
+
+.proxy-node-card--active {
+  background: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
+  color: var(--color-primary-content);
+}
+
+.proxy-group-card.collapse-open {
+  border-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+/* ---------- 连接卡 / 日志卡 ---------- */
+
+.connection-card {
+  border-bottom: 0.5px solid color-mix(in srgb, var(--color-base-content) 6%, transparent);
+  transition: background-color 0.16s var(--ios-ease, ease);
+}
+
+.connection-card:hover {
+  background: color-mix(in srgb, var(--color-base-content) 4%, transparent);
+}
+
+.connection-card:active {
+  background: color-mix(in srgb, var(--color-base-content) 7%, transparent);
+}
+
+.connection-card--closed {
+  opacity: 0.78;
+}
+
+.log-card {
+  border-bottom: 0.5px solid color-mix(in srgb, var(--color-base-content) 5%, transparent);
+}
+
+.log-card:hover {
+  background: color-mix(in srgb, var(--color-base-content) 4%, transparent);
+}
+
+.log-level-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 16%, transparent);
 }
 
 /* ============================================================================
@@ -411,20 +632,60 @@
     saturate(var(--glass-saturation, 180%)) !important;
 }
 
+.ctrls-bar-shell {
+  pointer-events: none;
+}
+
+.ctrls-bar-shell > .ctrls-bar {
+  pointer-events: auto;
+}
+
 .ctrls-bar {
   --glass-tint: 88%;
   --glass-inner-tint: 78%;
   --glass-blur-radius: 18px;
   --glass-saturation: 155%;
   background: color-mix(in srgb, var(--color-base-100) 88%, transparent) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 18px)))
+    saturate(var(--glass-saturation, 155%));
+  backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 18px)))
+    saturate(var(--glass-saturation, 155%));
   box-shadow:
     0 14px 34px rgb(15 23 42 / 0.12),
     0 2px 8px rgb(15 23 42 / 0.07),
     inset 0 0 0 0.5px color-mix(in srgb, var(--color-base-content) 8%, transparent) !important;
 }
 
+.ctrls-bar--solid {
+  background: var(--color-base-100) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 .custom-background .ctrls-bar {
   background: color-mix(in srgb, var(--color-base-100) 96%, transparent) !important;
+}
+
+/*
+ * 无自定义背景时：只给顶栏 / need-blur 开轻量毛玻璃。
+ * 不要给 .card/.collapse/.base-container 全局叠 backdrop-filter，滚动会卡。
+ */
+#app-content:not(.custom-background) .ctrls-bar.need-blur:not(.ctrls-bar--solid) {
+  background: color-mix(in srgb, var(--color-base-100) 72%, transparent) !important;
+  -webkit-backdrop-filter: blur(max(12px, var(--blur-radius, 16px))) saturate(150%) !important;
+  backdrop-filter: blur(max(12px, var(--blur-radius, 16px))) saturate(150%) !important;
+}
+
+#app-content:not(.custom-background) .need-blur:not(.ctrls-bar) {
+  -webkit-backdrop-filter: blur(max(10px, var(--blur-radius, 12px))) saturate(140%);
+  backdrop-filter: blur(max(10px, var(--blur-radius, 12px))) saturate(140%);
+}
+
+/* 桌面端 sticky 顶栏也要能透出下方滚动内容 */
+@media (min-width: 769px) {
+  #app-content:not(.custom-background) .ctrls-bar.need-blur:not(.ctrls-bar--solid) {
+    background: color-mix(in srgb, var(--color-base-100) 68%, transparent) !important;
+  }
 }
 
 .ctrls-bar .ios-segment {
@@ -510,7 +771,7 @@
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, currentColor 14%, transparent);
   cursor: pointer;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -519,6 +780,12 @@
     background-color 0.18s var(--ios-ease, cubic-bezier(0.4, 0, 0.2, 1)),
     box-shadow 0.18s var(--ios-ease, cubic-bezier(0.4, 0, 0.2, 1)),
     transform 0.18s var(--ios-spring, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.proxy-node-card--active .latency-tag {
+  background-color: color-mix(in srgb, var(--color-primary-content) 18%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-primary-content) 20%, transparent);
+  color: var(--color-primary-content);
 }
 
 .latency-tag:disabled {
@@ -680,16 +947,91 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 64px;
-  border: 0.5px solid color-mix(in srgb, var(--color-base-content) 6%, transparent);
-  border-radius: var(--ios-radius-xl, 20px);
-  background-color: color-mix(in srgb, var(--color-base-content) 5%, transparent);
-  color: color-mix(in srgb, var(--color-base-content) 45%, transparent);
+  width: 68px;
+  height: 68px;
+  border: 0.5px solid color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-radius: 22px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-primary) 12%, transparent),
+    color-mix(in srgb, var(--color-base-content) 4%, transparent)
+  );
+  color: color-mix(in srgb, var(--color-primary) 78%, var(--color-base-content));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent),
+    0 8px 20px color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 
 .overview-card {
   contain: layout style;
+}
+
+.overview-stat-label {
+  color: color-mix(in srgb, var(--color-base-content) 55%, transparent);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.overview-stat-value {
+  font-size: clamp(1.65rem, 2.2vw, 1.9rem);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-stat-unit {
+  color: color-mix(in srgb, var(--color-base-content) 55%, transparent);
+  font-size: 0.875rem;
+}
+
+.overview-stat-footer {
+  color: color-mix(in srgb, var(--color-base-content) 48%, transparent);
+  font-size: 12px;
+}
+
+.overview-stat-card--upload {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-info) 10%, transparent),
+    color-mix(in srgb, var(--color-base-200) 70%, transparent)
+  );
+}
+
+.overview-stat-card--download {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-success) 10%, transparent),
+    color-mix(in srgb, var(--color-base-200) 70%, transparent)
+  );
+}
+
+.overview-stat-card--connections {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-primary) 10%, transparent),
+    color-mix(in srgb, var(--color-base-200) 70%, transparent)
+  );
+}
+
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-success);
+}
+
+.toast-panel .alert {
+  border: 0.5px solid color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 32px rgb(15 23 42 / 0.14),
+    0 2px 8px rgb(15 23 42 / 0.06);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
 
 .smooth-scroll-container {
@@ -715,29 +1057,16 @@
   flex-direction: column;
   gap: 6px;
   padding: 16px;
-  border-radius: var(--ios-radius-xl);
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--color-base-100) var(--glass-tint, var(--bg-tint, 72%)), transparent),
-      color-mix(
-        in srgb,
-        var(--color-base-200) var(--glass-inner-tint, var(--bg-tint, 62%)),
-        transparent
-      )
-    ),
-    color-mix(
-      in srgb,
-      var(--color-base-200) var(--glass-inner-tint, var(--bg-tint, 55%)),
-      transparent
-    );
+  border-radius: calc(var(--ios-radius-xl, 20px) - 2px);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--color-base-100) 88%, transparent),
+    color-mix(in srgb, var(--color-base-200) 82%, transparent)
+  );
   box-shadow:
     inset 0 0 0 0.5px color-mix(in srgb, var(--color-base-content) 7%, transparent),
-    0 1px 2px rgba(0, 0, 0, 0.04);
-  backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 10px)))
-    saturate(var(--glass-saturation, 180%)) !important;
-  -webkit-backdrop-filter: blur(var(--glass-blur-radius, var(--blur-radius, 10px)))
-    saturate(var(--glass-saturation, 180%)) !important;
+    0 1px 2px rgba(0, 0, 0, 0.03);
+  /* 仅在 blur-intensity 模式下再叠毛玻璃，避免默认页多图层 backdrop 卡顿 */
   contain: layout style;
 }
 

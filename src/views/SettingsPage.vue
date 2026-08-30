@@ -25,7 +25,7 @@
     <!-- Edit mode toolbar -->
     <div
       v-if="settingsEditMode"
-      class="bg-base-100 mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 p-3 md:px-8"
+      class="settings-edit-toolbar mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 p-3 md:px-8"
     >
       <button
         class="btn btn-sm"
@@ -65,7 +65,7 @@
             :key="item.key"
             :id="`item-${item.key}`"
             :data-key="item.key"
-            class="settings-category mb-4 rounded-lg p-2 md:mb-6"
+            class="settings-category mb-4 rounded-2xl p-2 md:mb-6"
             :class="
               settingsEditMode && isSettingHidden(item.key) ? 'settings-category--hidden' : ''
             "
@@ -127,7 +127,7 @@ import {
   ServerIcon,
 } from '@heroicons/vue/24/outline'
 import { useElementSize } from '@vueuse/core'
-import { throttle } from 'lodash'
+import { throttle } from 'lodash-es'
 import type { Component } from 'vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'

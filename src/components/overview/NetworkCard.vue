@@ -1,5 +1,5 @@
 <template>
-  <div class="network-card base-container w-full p-4">
+  <div class="network-card base-container overview-card w-full p-3.5 md:p-4">
     <div class="network-card-grid grid grid-cols-1 gap-3">
       <ConnectionStatus />
       <IPCheck />

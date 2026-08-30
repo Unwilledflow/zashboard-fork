@@ -1,18 +1,31 @@
 <template>
   <div
-    class="bg-base-200/50 h-full w-full items-center justify-center overflow-auto sm:flex"
+    class="setup-page bg-base-200/50 h-full w-full items-center justify-center overflow-auto sm:flex"
     @keydown.enter="handleSubmit(form)"
   >
-    <div class="absolute top-4 right-4 max-sm:hidden">
+    <div
+      class="setup-page-orb setup-page-orb--a"
+      aria-hidden="true"
+    />
+    <div
+      class="setup-page-orb setup-page-orb--b"
+      aria-hidden="true"
+    />
+    <div class="absolute top-4 right-4 z-10 max-sm:hidden">
       <DashboardSettings />
     </div>
-    <div class="absolute right-4 bottom-4 max-sm:hidden">
+    <div class="absolute right-4 bottom-4 z-10 max-sm:hidden">
       <LanguageSelect />
     </div>
     <div
-      class="border-base-border bg-base-100 mx-auto flex w-96 max-w-[90%] flex-col gap-3 rounded-xl border px-6 py-5 shadow-none max-sm:my-4"
+      class="setup-card border-base-border bg-base-100 relative z-10 mx-auto flex w-96 max-w-[90%] flex-col gap-3.5 rounded-2xl border px-6 py-6 max-sm:my-4"
     >
-      <h1 class="mb-1 text-lg">{{ $t('setup') }}</h1>
+      <div class="mb-0.5 flex flex-col gap-1">
+        <h1 class="text-xl font-semibold tracking-tight">{{ $t('setup') }}</h1>
+        <p class="text-base-content/50 text-xs leading-relaxed">
+          {{ $t('backendType') }} · Clash / sing-box
+        </p>
+      </div>
 
       <div class="flex flex-col gap-1">
         <label class="text-sm">{{ $t('backendType') }}</label>
@@ -100,16 +113,18 @@
       </div>
 
       <button
-        class="btn btn-primary btn-sm w-full"
+        class="btn btn-primary btn-sm mt-1 w-full"
         @click="handleSubmit(form)"
       >
         {{ $t('submit') }}
       </button>
 
       <template v-if="backendList.length">
-        <div class="text-base-content/50 mt-2 text-xs">{{ $t('backend') }}</div>
+        <div class="text-base-content/45 mt-1 text-[11px] font-medium tracking-wide uppercase">
+          {{ $t('backend') }}
+        </div>
         <Draggable
-          class="-mr-2 flex max-h-48 flex-1 flex-col gap-1 overflow-y-auto pr-2"
+          class="setup-backend-list -mr-1 flex max-h-48 flex-1 flex-col gap-1 overflow-y-auto pr-1"
           v-model="backendList"
           group="list"
           handle=".drag-handle"
@@ -119,13 +134,13 @@
           <template #item="{ element }">
             <div
               :key="element.uuid"
-              class="group hover:bg-base-200 flex items-center gap-1 rounded-lg pr-1 transition-colors"
+              class="setup-backend-item group flex items-center gap-1 rounded-xl pr-1 transition-colors"
             >
               <ChevronUpDownIcon
-                class="drag-handle text-base-content/30 ml-1 h-4 w-4 flex-none cursor-grab"
+                class="drag-handle text-base-content/30 ml-1.5 h-4 w-4 flex-none cursor-grab"
               />
               <button
-                class="min-w-0 flex-1 truncate py-1.5 text-left text-sm"
+                class="min-w-0 flex-1 truncate py-2 text-left text-sm font-medium"
                 @click="selectBackend(element.uuid)"
               >
                 {{ getLabelFromBackend(element) }}

@@ -14,8 +14,8 @@ const restructWeights = (proxyName: string, weights: NodeRank[]) => {
     smartOrder[weight.Name] = index
   })
 
-  smartWeightsMap.value[proxyName] = smartWeights
-  smartOrderMap.value[proxyName] = smartOrder
+  smartWeightsMap.value = { ...smartWeightsMap.value, [proxyName]: smartWeights }
+  smartOrderMap.value = { ...smartOrderMap.value, [proxyName]: smartOrder }
 }
 
 // deprecated

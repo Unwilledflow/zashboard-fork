@@ -191,11 +191,13 @@ onMounted(async () => {
 })
 
 const blurClass = computed(() => {
+  // 完整毛玻璃体系仅在自定义背景开启时启用，避免二级页给所有卡片叠 backdrop 导致卡顿
   if (!backgroundImage.value || blurIntensity.value === 0) {
     return ''
   }
 
-  return 'blur-intensity'
+  const level = Math.min(40, Math.max(0, Math.round(blurIntensity.value)))
+  return `blur-intensity blur-intensity-${level}`
 })
 
 const appVariablesStyle = computed(() => ({
@@ -224,7 +226,7 @@ useKeyboard()
     <ConfirmDialogHost />
     <div
       ref="toast"
-      class="toast-sm toast toast-end toast-top z-[100000] max-w-80 text-sm md:max-w-96 md:translate-y-8"
+      class="toast-panel toast-sm toast toast-end toast-top z-[100000] max-w-80 text-sm md:max-w-96 md:translate-y-8"
     />
   </div>
 </template>

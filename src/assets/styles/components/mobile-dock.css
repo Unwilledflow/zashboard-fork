@@ -52,6 +52,22 @@
     background: color-mix(in srgb, var(--color-base-100) 48%, transparent) !important;
   }
 
+  [data-theme='dark'] .dock-shell .dock,
+  [data-theme='dark-monet'] .dock-shell .dock,
+  [data-theme='dark-daisyui5'] .dock-shell .dock,
+  [data-theme='dark-neutral'] .dock-shell .dock,
+  [data-theme='black'] .dock-shell .dock,
+  [data-theme='business'] .dock-shell .dock,
+  [data-theme='night'] .dock-shell .dock,
+  [data-theme='dim'] .dock-shell .dock,
+  [data-theme='dracula'] .dock-shell .dock,
+  [data-theme='forest'] .dock-shell .dock,
+  [data-theme='halloween'] .dock-shell .dock,
+  [data-theme='abyss'] .dock-shell .dock,
+  [data-theme='sunset'] .dock-shell .dock {
+    background: rgb(28 28 30 / var(--dock-bg-alpha, 0.32)) !important;
+  }
+
   .dock-shell .dock-button {
     display: flex !important;
     min-width: 0 !important;
@@ -71,7 +87,15 @@
 
   .dock-shell .dock-active {
     color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+    background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-primary) 22%, transparent);
+  }
+
+  .dock-shell .dock-button {
+    transition:
+      background-color 0.22s var(--ios-ease, ease),
+      color 0.22s var(--ios-ease, ease),
+      transform 0.16s var(--ios-spring, cubic-bezier(0.32, 0.72, 0, 1));
   }
 
   .dock-shell .dock-label {
@@ -93,23 +117,29 @@
     overscroll-behavior-y: contain;
   }
 
-  .ctrls-bar-shell {
-    padding-top: env(safe-area-inset-top);
+  /* This lives inside the scroll surface, so the last card can clear the
+     fixed dock without adding bottom padding to the page root. */
+  #proxies-scrollable-page .mobile-dock-scroll-spacer {
+    width: 100%;
+    min-height: 1px;
+    pointer-events: none;
   }
 
-  .ctrls-bar {
-    --glass-tint: 72%;
-    --glass-inner-tint: 62%;
-    --glass-blur-radius: 16px;
-    margin-inline: 8px !important;
-    margin-top: 8px !important;
-    border-radius: 18px !important;
+  #proxies-scrollable-page .mobile-proxy-modal-panel {
+    --glass-tint: 58%;
+    --glass-blur-radius: max(14px, var(--blur-radius, 14px));
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
+    border-radius: 16px !important;
+    background: color-mix(in srgb, var(--color-base-100) 58%, transparent) !important;
+    -webkit-backdrop-filter: blur(var(--glass-blur-radius)) saturate(145%) !important;
+    backdrop-filter: blur(var(--glass-blur-radius)) saturate(145%) !important;
+    box-shadow:
+      0 8px 20px rgb(15 23 42 / 0.12),
+      inset 0 1px 0 rgb(255 255 255 / 0.22) !important;
   }
-}
 
-@media (max-width: 390px) {
-  .ctrls-bar .ios-segment-item {
-    padding-inline: 8px !important;
+  .custom-background #proxies-scrollable-page .mobile-proxy-modal-panel {
+    background: color-mix(in srgb, var(--color-base-100) 46%, transparent) !important;
   }
 }
 

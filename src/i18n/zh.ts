@@ -644,7 +644,6 @@ const zh: LANG_MESSAGE = {
   noClosedConnections: '暂无已关闭连接',
   noClosedConnectionsDesc: '已关闭的连接将显示在此处。',
   errorOccurred: '出现错误',
-  retry: '重试',
   loading: '加载中',
 
   // Smart Core
@@ -676,11 +675,11 @@ const zh: LANG_MESSAGE = {
   folder_preview: '自动匹配的代理组',
   folder_no_matches: '没有匹配的代理组',
   folder_delete_confirm: '确认删除文件夹「{name}」？',
-  folder_manual_nodes: 'Node cards',
-  folder_filter_nodes_placeholder: 'Filter node cards',
-  folder_no_nodes: 'No node cards',
-  folder_add_node: 'Add to current folder',
-  folder_remove_node: 'Remove from current folder',
+  folder_manual_nodes: '节点卡片',
+  folder_filter_nodes_placeholder: '搜索节点卡片',
+  folder_no_nodes: '暂无节点卡片',
+  folder_add_node: '添加到当前文件夹',
+  folder_remove_node: '从当前文件夹移除',
 }
 
 export default zh

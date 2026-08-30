@@ -1,12 +1,18 @@
 <template>
-  <div class="bg-base-150 grid w-full grid-cols-2 gap-x-2 gap-y-2.5 rounded-lg p-3">
+  <div class="sidebar-stats grid w-full grid-cols-2 gap-1.5 rounded-xl p-2">
     <div
       v-for="stat in statistics"
       :key="stat.label"
-      class="flex flex-col items-start gap-0.5"
+      class="sidebar-stat-cell flex flex-col items-start gap-0.5 rounded-lg px-2.5 py-2"
     >
-      <div class="text-base-content/45 text-[11px] leading-tight">{{ $t(stat.label) }}</div>
-      <div class="text-base-content/80 text-sm leading-tight tabular-nums">{{ stat.value }}</div>
+      <div
+        class="text-base-content/45 text-[10px] leading-tight font-medium tracking-wide uppercase"
+      >
+        {{ $t(stat.label) }}
+      </div>
+      <div class="text-base-content/90 text-[13px] leading-tight font-semibold tabular-nums">
+        {{ stat.value }}
+      </div>
     </div>
   </div>
 </template>

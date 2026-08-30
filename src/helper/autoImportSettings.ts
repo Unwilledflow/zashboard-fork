@@ -4,7 +4,7 @@ import { showNotification } from '@/helper/notification'
 import { applyDashboardSettingsToStorage } from '@/helper/utils'
 import { i18n } from '@/i18n'
 import { useStorage } from '@vueuse/core'
-import { isEmpty } from 'lodash'
+import { isEmpty } from 'lodash-es'
 const IMPORT_SETTINGS_URL_KEY = 'config/import-settings-url'
 
 export const DEFAULT_SETTINGS_URL = './zashboard-settings.json'
@@ -127,6 +127,47 @@ const getImportOverriddenKeys = (settings: Record<string, unknown>) => {
   })
 }
 
+const isAllowedSettingsImportUrl = (rawUrl: string) => {
+  try {
+    const resolved = new URL(rawUrl, window.location.href)
+    if (resolved.protocol === 'http:' || resolved.protocol === 'https:') {
+      return true
+    }
+    // 允许相对路径/同源静态文件
+    if (resolved.origin === window.location.origin) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+const isAllowedSettingsStorageKey = (key: string) => {
+  // 仅允许面板设置相关 key，阻止任意 localStorage 覆写
+  return key.startsWith('config/') || key.startsWith('setup/') || key === IMPORT_SETTINGS_URL_KEY
+}
+
+const sanitizeImportedSettings = (settings: Record<string, unknown>) => {
+  const sanitized: Record<string, string> = {}
+  for (const [key, value] of Object.entries(settings)) {
+    if (!isAllowedSettingsStorageKey(key)) continue
+    if (key === IMPORT_SETTINGS_URL_KEY && !value) continue
+    if (typeof value === 'string') {
+      sanitized[key] = value
+    } else if (value != null && typeof value !== 'object') {
+      sanitized[key] = String(value)
+    } else if (value != null) {
+      try {
+        sanitized[key] = JSON.stringify(value)
+      } catch {
+        // skip unserializable values
+      }
+    }
+  }
+  return sanitized
+}
+
 export const importSettingsFromUrl = async ({
   force = false,
   confirm = true,
@@ -134,28 +175,51 @@ export const importSettingsFromUrl = async ({
   force?: boolean
   confirm?: boolean
 } = {}) => {
-  const res = await fetch(importSettingsUrl.value)
-  const errorHandler = () => {
+  const errorHandler = (url = importSettingsUrl.value) => {
     showNotification({
       content: 'importFailed',
-      params: { url: res.url },
+      params: { url },
       type: 'alert-error',
     })
   }
-  if (!res.ok) {
+
+  if (!isAllowedSettingsImportUrl(importSettingsUrl.value)) {
     errorHandler()
     return false
   }
-  let settings: Record<string, unknown> = {}
+
+  let res: Response
   try {
-    settings = await res.json()
+    res = await fetch(importSettingsUrl.value, {
+      credentials: 'same-origin',
+      redirect: 'follow',
+    })
   } catch {
     errorHandler()
     return false
   }
 
-  if (!settings) {
-    errorHandler()
+  if (!res.ok) {
+    errorHandler(res.url)
+    return false
+  }
+
+  let rawSettings: Record<string, unknown> = {}
+  try {
+    rawSettings = await res.json()
+  } catch {
+    errorHandler(res.url)
+    return false
+  }
+
+  if (!rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) {
+    errorHandler(res.url)
+    return false
+  }
+
+  const settings = sanitizeImportedSettings(rawSettings)
+  if (Object.keys(settings).length === 0) {
+    errorHandler(res.url)
     return false
   }
 
@@ -180,10 +244,7 @@ export const importSettingsFromUrl = async ({
   autoImportSettingsHash.value = newHash
 
   for (const key in settings) {
-    if (key === IMPORT_SETTINGS_URL_KEY && !settings[key]) {
-      continue
-    }
-    localStorage.setItem(key, settings[key] as string)
+    localStorage.setItem(key, settings[key])
   }
   location.reload()
   return true

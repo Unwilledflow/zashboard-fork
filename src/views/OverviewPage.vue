@@ -6,11 +6,12 @@
     :style="padding"
   >
     <OverviewCtrl />
-    <div class="flex flex-col gap-3 p-3">
+    <div class="overview-stack flex flex-col gap-3 p-3 md:gap-3.5 md:p-4">
       <component
         v-for="item in visibleCards"
-        :key="item"
+        :key="item.card"
         :is="cardComponents[item.card]"
+        class="overview-stack-item"
       />
     </div>
   </div>

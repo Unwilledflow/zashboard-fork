@@ -23,7 +23,7 @@ import {
   NoSymbolIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
-import { first, last } from 'lodash'
+import { first, last } from 'lodash-es'
 import { defineComponent } from 'vue'
 import type { JSX } from 'vue/jsx-runtime'
 import HighlightText from '../common/HighlightText.vue'
@@ -45,7 +45,6 @@ export default defineComponent<{
       const conn = props.conn
       const chains = getConnectionChains(conn)
       const filter = connectionFilter.value
-      const hideCloseAction = connectionTabShow.value === CONNECTION_TAB_TYPE.CLOSED
       const displayOptions = {
         mode: 'card' as const,
         proxyChainDirection: proxyChainDirection.value,
@@ -65,7 +64,7 @@ export default defineComponent<{
       }
       const componentMap: Record<CONNECTIONS_TABLE_ACCESSOR_KEY, () => JSX.Element> = {
         [CONNECTIONS_TABLE_ACCESSOR_KEY.Host]: () => (
-          <span class="text-main w-80 grow truncate">
+          <span class="text-main w-80 grow truncate font-medium">
             {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.Host)}
           </span>
         ),
@@ -203,7 +202,7 @@ export default defineComponent<{
         [CONNECTIONS_TABLE_ACCESSOR_KEY.Close]: () => {
           const closeButton = (
             <button
-              class="btn btn-circle btn-xs"
+              class="btn btn-circle btn-ghost btn-xs text-base-content/50 hover:text-error"
               onClick={(e) => {
                 e.stopPropagation()
                 disconnectByIdAPI(conn.id)
@@ -216,7 +215,7 @@ export default defineComponent<{
           if (getConnectionSmartBlock(conn) === 'normal') {
             const degradeButton = (
               <button
-                class="btn btn-circle btn-xs"
+                class="btn btn-circle btn-ghost btn-xs text-base-content/50 hover:text-warning"
                 onClick={(e) => {
                   e.stopPropagation()
                   blockConnectionByIdAPI(conn.id)
@@ -242,11 +241,14 @@ export default defineComponent<{
 
       return (
         <div
-          class="text-base-content/65 flex cursor-pointer flex-col gap-1 px-3 py-2"
+          class={[
+            'connection-card text-base-content/70 flex cursor-pointer flex-col gap-1 px-3.5 py-2.5',
+            dimmed ? 'connection-card--closed' : '',
+          ]}
           onClick={() => handlerInfo(conn)}
         >
           {connectionCardLines.value.map((line) => (
-            <div class={['flex h-5 items-center gap-1 text-sm', dimmed ? 'opacity-60' : '']}>
+            <div class={['flex h-5 items-center gap-1.5 text-sm', dimmed ? 'opacity-70' : '']}>
               {line
                 // 已关闭的连接关不掉,不给按钮(「已关闭」与「全部」两个 tab 都适用)。
                 .filter((key) => key !== CONNECTIONS_TABLE_ACCESSOR_KEY.Close || !isClosed)

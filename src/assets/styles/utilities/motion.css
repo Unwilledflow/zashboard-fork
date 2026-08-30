@@ -59,7 +59,7 @@
 /* ---------- 侧栏 / 分段控件的滑动指示器 ---------- */
 
 .sidebar-tab-indicator {
-  border-radius: var(--radius-field);
+  border-radius: 14px;
   transform-origin: center;
   will-change: transform, width, height;
 }
@@ -73,7 +73,6 @@
 }
 
 .sidebar-tab-active {
-  color: var(--color-neutral-content);
   transition: color 0.18s ease-out;
 }
 

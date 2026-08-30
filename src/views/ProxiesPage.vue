@@ -14,11 +14,11 @@
     >
       <ProxiesCtrl />
       <template v-if="displayTwoColumns">
-        <div class="grid grid-cols-2 gap-3 p-3 md:pr-2">
+        <div class="proxies-page-grid grid grid-cols-2 gap-3 p-3 md:gap-3.5 md:p-4 md:pr-3">
           <div
             v-for="idx in [0, 1]"
             :key="idx"
-            class="flex flex-1 flex-col gap-3"
+            class="flex flex-1 flex-col gap-3 md:gap-3.5"
           >
             <component
               v-for="name in twoColumnRenderPageItems[idx]"
@@ -30,7 +30,7 @@
         </div>
       </template>
       <div
-        class="grid grid-cols-1 gap-3 p-3 md:pr-2"
+        class="proxies-page-grid grid grid-cols-1 gap-3 p-3 md:gap-3.5 md:p-4 md:pr-3"
         v-else
       >
         <component
@@ -40,6 +40,12 @@
           :name="name"
         />
       </div>
+      <div
+        v-if="isMiddleScreen"
+        class="mobile-dock-scroll-spacer"
+        :style="mobileDockScrollSpacerStyle"
+        aria-hidden="true"
+      />
     </div>
     <ProxyGroupChainModal />
   </div>
@@ -77,6 +83,9 @@ const { paddingTop, paddingBottom } = usePaddingForViews({
 const scrollPaddingStyle = computed(() => ({
   paddingTop: isMiddleScreen.value ? `${paddingTop.value}px` : undefined,
   scrollPaddingBottom: isMiddleScreen.value ? `${paddingBottom.value}px` : undefined,
+}))
+const mobileDockScrollSpacerStyle = computed(() => ({
+  height: `${paddingBottom.value + 16}px`,
 }))
 const renderPageItems = renderProxiesPageItems
 const proxiesRef = ref()

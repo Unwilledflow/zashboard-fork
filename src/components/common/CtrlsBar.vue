@@ -6,7 +6,7 @@
   >
     <div
       class="ctrls-bar need-blur border-base-content/10 mx-2 mt-2 overflow-visible rounded-[20px] border md:mx-0 md:mt-0 md:rounded-none md:border-x-0 md:border-t-0"
-      :class="{ 'md:bg-base-100/50': !solid }"
+      :class="{ 'md:bg-base-100/50': !solid, 'ctrls-bar--solid': solid }"
     >
       <slot></slot>
     </div>

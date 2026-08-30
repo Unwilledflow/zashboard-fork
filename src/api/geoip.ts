@@ -21,9 +21,9 @@ export interface IPInfo {
 }
 
 // china
-export const getIPFromIpipnetAPI = async () => {
+export const getIPFromIpipnetAPI = async (signal?: AbortSignal) => {
   // Cache-busting query parameters make ipip.net's uncached response omit its CORS header.
-  const response = await fetch('https://myip.ipip.net/json', { cache: 'no-store' })
+  const response = await fetch('https://myip.ipip.net/json', { cache: 'no-store', signal })
 
   return (await response.json()) as {
     data: {
@@ -34,9 +34,10 @@ export const getIPFromIpipnetAPI = async () => {
 }
 
 // global
-export const getIPFromIpsbAPI = async (ip = '') => {
+export const getIPFromIpsbAPI = async (ip = '', signal?: AbortSignal) => {
   const response = await fetch('https://api.ip.sb/geoip' + (ip ? `/${ip}` : ''), {
     cache: 'no-store',
+    signal,
   })
 
   return (await response.json()) as {
@@ -59,9 +60,10 @@ export const getIPFromIpsbAPI = async (ip = '') => {
   }
 }
 
-const getIPFromIPWhoisAPI = async (ip = '') => {
+const getIPFromIPWhoisAPI = async (ip = '', signal?: AbortSignal) => {
   const response = await fetch('https://ipwho.is' + (ip ? `/${ip}` : ''), {
     cache: 'no-store',
+    signal,
   })
 
   return (await response.json()) as {
@@ -104,9 +106,10 @@ const getIPFromIPWhoisAPI = async (ip = '') => {
   }
 }
 
-const getIPFromIPapiisAPI = async (ip = '') => {
+const getIPFromIPapiisAPI = async (ip = '', signal?: AbortSignal) => {
   const response = await fetch('https://api.ipapi.is' + (ip ? `/?q=${ip}` : ''), {
     cache: 'no-store',
+    signal,
   })
 
   // Anonymous requests use ipapi.is's minimal, flat response schema.

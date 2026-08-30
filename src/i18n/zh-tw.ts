@@ -644,7 +644,6 @@ const zhTW: LANG_MESSAGE = {
   noClosedConnections: '暫無已關閉連線',
   noClosedConnectionsDesc: '已關閉的連線將顯示在此處。',
   errorOccurred: '發生錯誤',
-  retry: '重試',
   loading: '載入中',
 
   // Smart Core
@@ -676,11 +675,11 @@ const zhTW: LANG_MESSAGE = {
   folder_preview: '自動匹配的代理組',
   folder_no_matches: '沒有符合的代理組',
   folder_delete_confirm: '確認刪除資料夾「{name}」？',
-  folder_manual_nodes: 'Node cards',
-  folder_filter_nodes_placeholder: 'Filter node cards',
-  folder_no_nodes: 'No node cards',
-  folder_add_node: 'Add to current folder',
-  folder_remove_node: 'Remove from current folder',
+  folder_manual_nodes: '節點卡片',
+  folder_filter_nodes_placeholder: '搜尋節點卡片',
+  folder_no_nodes: '暫無節點卡片',
+  folder_add_node: '新增到目前資料夾',
+  folder_remove_node: '從目前資料夾移除',
 }
 
 export default zhTW

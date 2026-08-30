@@ -6,14 +6,18 @@
 /* ---------- 容器 ---------- */
 
 @utility card {
-  @apply bg-base-100 rounded-xl shadow-xs;
+  @apply bg-base-100 rounded-xl;
+  border: 0.5px solid var(--color-base-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
   .card-body {
     @apply p-4;
   }
 }
 
 @utility collapse {
-  @apply bg-base-100 rounded-xl shadow-xs;
+  @apply bg-base-100 rounded-xl;
+  border: 0.5px solid var(--color-base-border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
 }
 
 .collapse.transparent-collapse {

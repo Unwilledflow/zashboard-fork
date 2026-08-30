@@ -46,28 +46,19 @@
       <div>
         <div class="text-base-content/60 text-xs">ipip.net</div>
         <div class="mt-0.5 text-sm">
-          {{ showPrivacy ? ipForChina.ipWithPrivacy[0] : ipForChina.ip[0] }}
+          <span
+            :class="
+              ipForChina.ip[0] === t('testFailed') ? 'text-state-danger' : 'text-base-content/40'
+            "
+          >
+            {{ showPrivacy ? ipForChina.ipWithPrivacy[0] : ipForChina.ip[0] }}
+          </span>
           <span
             v-if="ipForChina.ip[1]"
             class="text-base-content/60 text-xs"
           >
-            <span
-              :class="
-                ipForChina.ip[0] === t('testFailed') ? 'text-state-danger' : 'text-base-content/40'
-              "
-            >
-              {{ ipForChina.ip[0] }}
-            </span>
-          </template>
-          <template v-else>
-            {{ showPrivacy ? ipForChina.ipWithPrivacy[0] : ipForChina.ip[0] }}
-            <span
-              v-if="ipForChina.ip[1]"
-              class="text-base-content/60 text-xs"
-            >
-              ({{ showPrivacy ? ipForChina.ipWithPrivacy[1] : ipForChina.ip[1] }})
-            </span>
-          </template>
+            ({{ showPrivacy ? ipForChina.ipWithPrivacy[1] : ipForChina.ip[1] }})
+          </span>
         </div>
       </div>
 
@@ -77,28 +68,19 @@
       <div>
         <div class="text-base-content/60 text-xs">{{ IPInfoAPI }}</div>
         <div class="mt-0.5 text-sm">
-          {{ showPrivacy ? ipForGlobal.ipWithPrivacy[0] : ipForGlobal.ip[0] }}
+          <span
+            :class="
+              ipForGlobal.ip[0] === t('testFailed') ? 'text-state-danger' : 'text-base-content/40'
+            "
+          >
+            {{ showPrivacy ? ipForGlobal.ipWithPrivacy[0] : ipForGlobal.ip[0] }}
+          </span>
           <span
             v-if="ipForGlobal.ip[1]"
             class="text-base-content/60 text-xs"
           >
-            <span
-              :class="
-                ipForGlobal.ip[0] === t('testFailed') ? 'text-state-danger' : 'text-base-content/40'
-              "
-            >
-              {{ ipForGlobal.ip[0] }}
-            </span>
-          </template>
-          <template v-else>
-            {{ showPrivacy ? ipForGlobal.ipWithPrivacy[0] : ipForGlobal.ip[0] }}
-            <span
-              v-if="ipForGlobal.ip[1]"
-              class="text-base-content/60 text-xs"
-            >
-              ({{ showPrivacy ? ipForGlobal.ipWithPrivacy[1] : ipForGlobal.ip[1] }})
-            </span>
-          </template>
+            ({{ showPrivacy ? ipForGlobal.ipWithPrivacy[1] : ipForGlobal.ip[1] }})
+          </span>
         </div>
       </div>
     </div>

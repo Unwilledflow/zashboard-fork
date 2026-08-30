@@ -7,7 +7,7 @@ import { isMiddleScreen } from '@/helper/utils'
 import { connectionTabShow } from '@/store/connections'
 import { swipeInPages, swipeInTabs } from '@/store/settings'
 import { useEventListener } from '@vueuse/core'
-import { flatten } from 'lodash'
+import { flatten } from 'lodash-es'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

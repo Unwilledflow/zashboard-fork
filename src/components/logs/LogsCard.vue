@@ -1,6 +1,6 @@
 <template>
   <div
-    class="hover:bg-base-200/40 flex flex-col gap-1 px-3 py-2.5 text-sm transition-colors"
+    class="log-card flex flex-col gap-1.5 px-3.5 py-2.5 text-sm transition-colors"
     :class="connectionID && 'cursor-pointer'"
     @click="connectionID && emits('connectionClick', connectionID)"
   >
@@ -12,7 +12,7 @@
         {{ seqWithPadding }}
       </span>
       <span
-        class="text-[11px] tracking-wide uppercase"
+        class="log-level-badge text-[10px] font-semibold tracking-wide uppercase"
         :class="colorMapForType[log.type as keyof typeof colorMapForType]"
       >
         <HighlightText

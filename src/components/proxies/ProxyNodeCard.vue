@@ -3,16 +3,16 @@
     ref="cardRef"
     :class="
       twMerge(
-        'bg-base-200 relative flex cursor-pointer flex-col items-start rounded-md hover:shadow-sm',
-        active ? 'bg-primary sm:hover:bg-primary/95' : 'sm:hover:bg-base-300/50',
-        isSmallCard ? 'gap-1 p-1' : 'gap-2 p-2',
+        'proxy-node-card relative flex cursor-pointer flex-col items-start',
+        active ? 'proxy-node-card--active' : 'proxy-node-card--idle',
+        isSmallCard ? 'gap-1 p-1.5' : 'gap-2 p-2.5',
         latencyTipAnimationClass,
       )
     "
     @contextmenu.stop.prevent="handlerLatencyTest"
   >
     <div
-      class="w-full flex-1 text-sm"
+      class="w-full flex-1 text-sm font-medium"
       :class="truncateProxyName && 'truncate'"
       @mouseenter="checkTruncation"
     >
@@ -32,9 +32,9 @@
       >
     </div>
 
-    <div class="flex h-4 w-full items-center justify-between">
+    <div class="flex h-4 w-full items-center justify-between gap-1">
       <span
-        :class="`truncate text-xs tracking-tight ${active ? 'text-primary-content' : 'text-base-content/60'}`"
+        :class="`truncate text-[11px] tracking-tight ${active ? 'text-primary-content/80' : 'text-base-content/55'}`"
         @mouseenter="checkTruncation"
       >
         {{ typeDescription }}

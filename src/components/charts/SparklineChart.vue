@@ -25,11 +25,13 @@ const props = withDefaults(
     windowSeconds?: number
     labelFormatter?: (value: number) => string
     tooltipFormatter?: (value: ChartTooltipParam[]) => string
+    enableSampling?: boolean
   }>(),
   {
     yAxisFloor: 1,
     color: 'primary',
     windowSeconds: 60,
+    enableSampling: false,
   },
 )
 
@@ -43,15 +45,26 @@ const options = computed<EChartOption>(() => {
   const areaColor = props.color === 'info' ? colors.info30 : colors.primary30
 
   return {
-    animationDurationUpdate: 1000,
-    animationEasingUpdate: 'linear',
+    animation: true,
+    animationDuration: 200,
+    animationDurationUpdate: 800,
+    animationEasingUpdate: 'cubicInOut',
     grid: { left: 0, top: 0, right: props.labelFormatter ? 30 : 0, bottom: 0 },
     tooltip: props.tooltipFormatter
       ? {
           show: true,
           trigger: 'axis',
+          axisPointer: {
+            type: 'line',
+            lineStyle: {
+              color: colors.baseContent30,
+              type: 'dashed',
+              width: 1,
+            },
+          },
           backgroundColor: colors.base70,
           borderColor: colors.base70,
+          borderRadius: 8,
           confine: true,
           padding: [0, 5],
           textStyle: {
@@ -95,7 +108,8 @@ const options = computed<EChartOption>(() => {
         type: 'line',
         name: props.name,
         symbol: 'none',
-        smooth: true,
+        smooth: 0.3,
+        sampling: props.enableSampling ? 'lttb' : undefined,
         lineStyle: { width: 1.5 },
         data: props.data,
         color: lineColor,
@@ -103,7 +117,7 @@ const options = computed<EChartOption>(() => {
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: lineColor },
-            { offset: 1, color: areaColor },
+            { offset: 1, color: areaColor + '80' },
           ]),
         },
       },
@@ -111,5 +125,5 @@ const options = computed<EChartOption>(() => {
   }
 })
 
-useEChart(chartRef, options)
+useEChart(chartRef, options, { enableSampling: props.enableSampling })
 </script>

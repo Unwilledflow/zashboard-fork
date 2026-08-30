@@ -35,11 +35,11 @@
       :title="`${t('sameConnectionLogs')} (${connectionLogID})`"
     >
       <!-- 弹窗底色本身就是 base-100，垫一层 base-200 才能让卡片之间的间距看得出来 -->
-      <div class="bg-base-200 flex flex-col gap-2 p-2">
+      <div class="bg-base-200/70 flex flex-col gap-2.5 p-2.5">
         <div
           v-for="log in connectionLogs"
           :key="log.seq"
-          class="base-container"
+          class="base-container overflow-hidden"
         >
           <LogsCard
             :log="log"

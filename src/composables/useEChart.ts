@@ -5,7 +5,7 @@ import { BarChart, LineChart, SankeyChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { debounce } from 'lodash'
+import { debounce } from 'lodash-es'
 import type { ComputedRef, Ref } from 'vue'
 import { nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 
@@ -107,12 +107,24 @@ interface UseEChartOptions {
   paused?: Readonly<Ref<boolean>>
   isEmpty?: Readonly<Ref<boolean>>
   onInit?: (chart: EChart) => void | (() => void)
+  enableSampling?: boolean
+  large?: boolean
+  progressive?: number
+  progressiveThreshold?: number
 }
 
 export const useEChart = (
   chartRef: ChartElementRef,
   options: ComputedRef<EChartOption>,
-  { paused, isEmpty, onInit }: UseEChartOptions = {},
+  {
+    paused,
+    isEmpty,
+    onInit,
+    enableSampling = false,
+    large = false,
+    progressive,
+    progressiveThreshold,
+  }: UseEChartOptions = {},
 ) => {
   const chart = shallowRef<EChart>()
   const { width, height } = useElementSize(chartRef)
@@ -127,10 +139,16 @@ export const useEChart = (
       return
     }
 
-    chart.value.setOption(options.value)
+    chart.value.setOption(options.value, { lazyUpdate: true })
   }
 
   const resize = debounce(() => chart.value?.resize(), 100)
+
+  const getDataURL = (opts?: {
+    type?: 'png' | 'jpeg' | 'svg'
+    pixelRatio?: number
+    backgroundColor?: string
+  }) => chart.value?.getDataURL(opts)
 
   const removeTouchListener = () => {
     touchTarget?.removeEventListener('touchend', hideTooltip)
@@ -164,7 +182,23 @@ export const useEChart = (
   onMounted(() => {
     if (!chartRef.value) return
 
-    chart.value = echarts.init(chartRef.value)
+    chart.value = echarts.init(chartRef.value, undefined, {
+      renderer: 'canvas',
+      useDirtyRect: true,
+      useCoarsePointer: true,
+      pointerSize: 10,
+      ...((large || progressive) && {
+        progressive,
+        progressiveThreshold,
+      }),
+    })
+
+    if (enableSampling) {
+      chart.value.setOption({
+        series: [{ sampling: 'lttb' }],
+      })
+    }
+
     removeInitListeners = onInit?.(chart.value) || undefined
     syncTouchListener()
     render()
@@ -184,6 +218,15 @@ export const useEChart = (
     resize: () => {
       resize.cancel()
       chart.value?.resize()
+    },
+    getDataURL,
+    notMerge: (newOptions: EChartOption) => {
+      if (chart.value) {
+        chart.value.setOption(newOptions, { notMerge: true })
+      }
+    },
+    clear: () => {
+      chart.value?.clear()
     },
   }
 }

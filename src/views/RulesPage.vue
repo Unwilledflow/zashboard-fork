@@ -14,11 +14,11 @@
     <template v-else-if="!isVirtualScroller">
       <RulesCtrl />
       <div
-        class="p-3"
+        class="p-3 md:p-4"
         :style="padding"
       >
         <template v-if="rulesTabShow === RULE_TAB_TYPE.PROVIDER">
-          <div class="flex flex-col gap-2">
+          <div class="rules-list flex flex-col gap-2.5">
             <div
               v-for="(ruleProvider, index) in renderRulesProvider"
               :key="ruleProvider.name"
@@ -32,7 +32,7 @@
           </div>
         </template>
         <template v-else>
-          <div class="flex flex-col gap-2">
+          <div class="rules-list flex flex-col gap-2.5">
             <div
               v-for="rule in renderRules"
               :key="rule.payload"

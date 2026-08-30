@@ -1,15 +1,13 @@
 <template>
-  <div class="charts-card base-container w-full p-4">
-    <!-- Surge-style stat cards -->
-    <div class="charts-card-grid grid grid-cols-2 gap-3">
-      <!-- Upload Speed -->
-      <div class="bg-base-200/30 flex flex-col gap-1.5 rounded-xl p-4">
-        <div class="text-base-content/60 text-xs font-semibold tracking-wider uppercase">
+  <div class="charts-card base-container overview-card w-full p-3.5 md:p-4">
+    <div class="charts-card-grid grid grid-cols-2 gap-2.5 md:gap-3">
+      <div class="overview-stat-card overview-stat-card--upload">
+        <div class="overview-stat-label">
           {{ $t('upload') }}
         </div>
         <div class="flex items-baseline gap-1.5">
-          <span class="text-3xl font-extralight tabular-nums">{{ ulSpeedParts.value }}</span>
-          <span class="text-base-content/60 text-sm">{{ ulSpeedParts.unit }}/s</span>
+          <span class="overview-stat-value">{{ ulSpeedParts.value }}</span>
+          <span class="overview-stat-unit">{{ ulSpeedParts.unit }}/s</span>
         </div>
         <div class="mt-1 h-14">
           <SparklineChart
@@ -22,17 +20,16 @@
             :tooltip-formatter="speedTooltipFormatter"
           />
         </div>
-        <div class="text-base-content/50 text-xs">{{ $t('total') }} {{ ulTotalStr }}</div>
+        <div class="overview-stat-footer">{{ $t('total') }} {{ ulTotalStr }}</div>
       </div>
 
-      <!-- Download Speed -->
-      <div class="bg-base-200/30 flex flex-col gap-1.5 rounded-xl p-4">
-        <div class="text-base-content/60 text-xs font-semibold tracking-wider uppercase">
+      <div class="overview-stat-card overview-stat-card--download">
+        <div class="overview-stat-label">
           {{ $t('download') }}
         </div>
         <div class="flex items-baseline gap-1.5">
-          <span class="text-3xl font-extralight tabular-nums">{{ dlSpeedParts.value }}</span>
-          <span class="text-base-content/60 text-sm">{{ dlSpeedParts.unit }}/s</span>
+          <span class="overview-stat-value">{{ dlSpeedParts.value }}</span>
+          <span class="overview-stat-unit">{{ dlSpeedParts.unit }}/s</span>
         </div>
         <div class="mt-1 h-14">
           <SparklineChart
@@ -44,20 +41,20 @@
             :tooltip-formatter="speedTooltipFormatter"
           />
         </div>
-        <div class="text-base-content/50 text-xs">{{ $t('total') }} {{ dlTotalStr }}</div>
+        <div class="overview-stat-footer">{{ $t('total') }} {{ dlTotalStr }}</div>
       </div>
 
-      <!-- Active Connections -->
       <div
-        class="charts-card-connections bg-base-200/30 col-span-2 flex flex-col gap-1.5 rounded-xl p-4"
+        class="charts-card-connections overview-stat-card overview-stat-card--connections col-span-2"
       >
-        <div
-          class="text-base-content/60 flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
-        >
+        <div class="overview-stat-label flex items-center gap-2">
           {{ $t('connections') }}
-          <span class="bg-success inline-block h-1.5 w-1.5 rounded-full" />
+          <span
+            class="live-dot"
+            aria-hidden="true"
+          />
         </div>
-        <div class="text-3xl font-extralight tabular-nums">
+        <div class="overview-stat-value">
           {{ connectionCount }}
         </div>
         <div class="mt-1 h-14">
@@ -70,7 +67,7 @@
             :tooltip-formatter="connTooltipFormatter"
           />
         </div>
-        <div class="text-base-content/50 flex items-center justify-between gap-2 text-xs">
+        <div class="overview-stat-footer flex items-center justify-between gap-2">
           <span>{{ $t('memoryUsage') }} {{ memoryStr }}</span>
           <span v-if="can('goroutines')">{{ $t('goroutines') }} {{ goroutines }}</span>
         </div>

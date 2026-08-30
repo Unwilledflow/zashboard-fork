@@ -28,7 +28,9 @@ export const runStream = <T>(
         options.onError?.(err)
       }
       if (closed) return
-      const delay = Math.min(1000 * 2 ** attempt, 15000)
+      const baseDelay = Math.min(1000 * 2 ** attempt, 15000)
+      // jitter 防多 tab 同时重连惊群
+      const delay = baseDelay * (0.5 + Math.random() * 0.5)
       attempt += 1
       await new Promise((resolve) => setTimeout(resolve, delay))
     }

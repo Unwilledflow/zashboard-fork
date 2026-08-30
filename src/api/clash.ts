@@ -22,7 +22,7 @@ import type {
   RuleProvider,
 } from '@/types'
 import axios from 'axios'
-import { debounce } from 'lodash'
+import { debounce } from 'lodash-es'
 import ReconnectingWebSocket from 'reconnectingwebsocket'
 import { shallowRef } from 'vue'
 
@@ -146,7 +146,16 @@ export const upgradeUIAPI = () => {
   return axios.post('/upgrade/ui')
 }
 
-export const createClashWebSocket = <T>(url: string, searchParams?: Record<string, string>) => {
+export interface WebSocketStream<T> {
+  data: ReturnType<typeof shallowRef<T | undefined>>
+  close: () => void
+  connected: ReturnType<typeof shallowRef<boolean>>
+}
+
+export const createClashWebSocket = <T>(
+  url: string,
+  searchParams?: Record<string, string>,
+): WebSocketStream<T> => {
   const backend = activeBackend.value!
   const resurl = new URL(`${getUrlFromBackend(backend).replace('http', 'ws')}/${url}`)
 
@@ -159,14 +168,58 @@ export const createClashWebSocket = <T>(url: string, searchParams?: Record<strin
   }
 
   const data = shallowRef<T>()
+  const connected = shallowRef(false)
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null
+
   const websocket = new ReconnectingWebSocket(resurl.toString())
 
+  const stopHeartbeat = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer)
+      heartbeatTimer = null
+    }
+  }
+
+  const startHeartbeat = () => {
+    stopHeartbeat()
+    heartbeatTimer = setInterval(() => {
+      if (websocket.readyState === WebSocket.OPEN) {
+        try {
+          websocket.send('ping')
+        } catch {
+          // ignore send failures during reconnect
+        }
+      }
+    }, 30_000)
+  }
+
+  websocket.onopen = () => {
+    connected.value = true
+    startHeartbeat()
+  }
+
+  websocket.onclose = () => {
+    connected.value = false
+    stopHeartbeat()
+  }
+
+  websocket.onerror = () => {
+    stopHeartbeat()
+  }
+
   const close = () => {
+    stopHeartbeat()
+    connected.value = false
     websocket.close()
   }
 
   const messageHandler = ({ data: message }: { data: string }) => {
-    data.value = JSON.parse(message)
+    if (message === 'pong' || message === 'ping') return
+    try {
+      data.value = JSON.parse(message)
+    } catch {
+      console.warn(`[WS ${url}] JSON parse failed, message dropped`)
+    }
   }
 
   websocket.onmessage = url === 'logs' ? messageHandler : debounce(messageHandler, 100)
@@ -174,6 +227,7 @@ export const createClashWebSocket = <T>(url: string, searchParams?: Record<strin
   return {
     data,
     close,
+    connected,
   }
 }
 

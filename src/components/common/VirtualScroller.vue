@@ -96,6 +96,23 @@ const virtualOptions = computed(() => {
 const rowVirtualizer = useVirtualizer(virtualOptions)
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
+const virtualContentSize = computed(() =>
+  Math.max(0, totalSize.value - paddingTop.value - paddingBottom.value - 24),
+)
+const pendingMeasureElements = new Set<Element>()
+let measureFrame: number | undefined
+
+const flushMeasureElements = () => {
+  measureFrame = undefined
+
+  const elements = Array.from(pendingMeasureElements)
+  pendingMeasureElements.clear()
+
+  for (const el of elements) {
+    rowVirtualizer.value.measureElement(el)
+  }
+}
+
 const measureElement = (el: Element | null) => {
   if (!el) {
     return

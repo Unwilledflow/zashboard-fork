@@ -76,6 +76,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFocusTrap } from '@/accessibility/focusTrap'
 import { useDialogOpenState } from '@/composables/dialog'
 import { blurIntensity } from '@/store/settings'
 import { XMarkIcon } from '@heroicons/vue/24/outline'

@@ -89,6 +89,9 @@ const closeAlert = (alert: HTMLElement, alertKey?: string) => {
   alert.remove()
 }
 
+const CLOSE_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-3 h-3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>'
+
 const setAlert = (
   alert: HTMLElement,
   content: string,
@@ -100,15 +103,13 @@ const setAlert = (
 
   const contentDiv = document.createElement('div')
   contentDiv.className = 'break-all whitespace-pre-wrap'
-  contentDiv.innerHTML = t(content, params)
+  // textContent 避免翻译参数/API 错误信息注入 HTML
+  contentDiv.textContent = t(content, params)
 
   const closeButton = document.createElement('button')
   closeButton.className = 'absolute top-0 right-0 btn btn-xs btn-circle btn-ghost'
-  closeButton.innerHTML = `
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-3 h-3">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  `
+  closeButton.setAttribute('aria-label', 'Close')
+  closeButton.innerHTML = CLOSE_ICON_SVG
   closeButton.addEventListener('click', () => closeAlert(alert, alertKey))
 
   const progressContainer = document.createElement('div')
@@ -121,7 +122,9 @@ const setAlert = (
 
   progressContainer.appendChild(progressBar)
 
-  alert.innerHTML = ''
+  while (alert.firstChild) {
+    alert.removeChild(alert.firstChild)
+  }
   alert.appendChild(contentDiv)
   alert.appendChild(closeButton)
   alert.appendChild(progressContainer)

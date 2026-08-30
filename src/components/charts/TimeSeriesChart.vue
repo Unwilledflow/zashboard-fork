@@ -37,11 +37,15 @@ const props = withDefaults(
     xAxisMode?: 'time' | 'seconds'
     windowSeconds?: number
     showPauseButton?: boolean
+    enableSampling?: boolean
+    large?: boolean
   }>(),
   {
     xAxisMode: 'time',
     windowSeconds: 20,
     showPauseButton: true,
+    enableSampling: false,
+    large: false,
   },
 )
 
@@ -55,8 +59,10 @@ const options = computed<EChartOption>(() => {
   const latest = lastPoint ? getChartPointValue(lastPoint)[0] : isSeconds ? 0 : Date.now()
 
   return {
-    animationDurationUpdate: 1000,
-    animationEasingUpdate: 'linear',
+    animation: true,
+    animationDuration: 300,
+    animationDurationUpdate: 800,
+    animationEasingUpdate: 'cubicInOut',
     legend: {
       bottom: 0,
       data: props.data.map((item) => item.name),
@@ -72,6 +78,19 @@ const options = computed<EChartOption>(() => {
     tooltip: {
       show: true,
       trigger: 'axis',
+      axisPointer: {
+        type: 'cross',
+        lineStyle: {
+          color: colors.baseContent30,
+          type: 'dashed',
+        },
+        crossStyle: {
+          color: colors.baseContent30,
+        },
+        label: {
+          show: false,
+        },
+      },
       backgroundColor: colors.base70,
       borderColor: colors.base70,
       borderRadius: 8,
@@ -143,14 +162,19 @@ const options = computed<EChartOption>(() => {
         type: 'line',
         data: item.data,
         symbol: 'none',
-        smooth: true,
+        smooth: 0.3,
+        sampling: props.enableSampling ? 'lttb' : undefined,
+        large: props.large,
+        largeThreshold: 2000,
+        progressive: props.large ? 500 : undefined,
+        progressiveThreshold: props.large ? 3000 : undefined,
         color: lineColor,
         emphasis: { disabled: true },
-        lineStyle: { width: 1 },
+        lineStyle: { width: 1.5 },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
             { offset: 0, color: lineColor },
-            { offset: 1, color: areaColor },
+            { offset: 1, color: areaColor + '80' },
           ]),
         },
       }
@@ -158,5 +182,9 @@ const options = computed<EChartOption>(() => {
   }
 })
 
-useEChart(chartRef, options, { paused: isPaused })
+useEChart(chartRef, options, {
+  paused: isPaused,
+  enableSampling: props.enableSampling,
+  large: props.large,
+})
 </script>

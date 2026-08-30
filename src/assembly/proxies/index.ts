@@ -6,7 +6,7 @@ import { NOT_CONNECTED, PROXY_TAB_TYPE, PROXY_TYPE, TEST_URL } from '@/constant'
 import { groupTestUrls, independentLatencyTest, speedtestUrl } from '@/store/settings'
 import type { Proxy, ProxyProvider } from '@/types'
 import { useStorage } from '@vueuse/core'
-import { last } from 'lodash'
+import { last } from 'lodash-es'
 import { computed, ref } from 'vue'
 
 export const proxiesFilter = ref('')

@@ -655,7 +655,6 @@ const en = {
   noClosedConnections: 'No closed connections',
   noClosedConnectionsDesc: 'Closed connections will appear here.',
   errorOccurred: 'Something went wrong',
-  retry: 'Retry',
   loading: 'Loading',
 
   // Smart Core

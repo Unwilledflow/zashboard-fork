@@ -13,6 +13,12 @@
   --radius-selector: 0.5rem;
 }
 
+/* 默认 light：更干净的边框与表面层次 */
+[data-theme='light'] {
+  --color-base-border: color-mix(in srgb, var(--color-base-content) 6%, transparent);
+  --color-base-150: #fafbfc;
+}
+
 /* 中性主题下延迟色也要去彩，避免和低饱和配色打架 */
 [data-theme='light-neutral'],
 [data-theme='dark-neutral'] {
