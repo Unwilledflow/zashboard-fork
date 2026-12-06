@@ -24,16 +24,10 @@
       <template v-if="sourceIPLabelList.length"> ({{ sourceIPLabelList.length }}) </template>
     </div>
     <button
-      type="button"
       class="btn btn-sm"
-      :aria-label="$t('sourceIPLabels')"
-      :title="$t('sourceIPLabels')"
       @click="dialogVisible = true"
     >
-      <PencilSquareIcon
-        class="h-4 w-4"
-        aria-hidden="true"
-      />
+      <PencilSquareIcon class="h-4 w-4" />
     </button>
   </div>
 
@@ -48,23 +42,14 @@
           @keydown.enter="() => handlerLabelAdd()"
         >
           <template #prefix>
-            <TagIcon
-              class="h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
+            <TagIcon class="h-4 w-4 shrink-0" />
           </template>
           <template #default>
             <button
-              type="button"
               class="btn btn-circle btn-sm"
-              :aria-label="$t('addSourceIPLabel')"
-              :title="$t('addSourceIPLabel')"
               @click="() => handlerLabelAdd()"
             >
-              <PlusIcon
-                class="h-4 w-4"
-                aria-hidden="true"
-              />
+              <PlusIcon class="h-4 w-4" />
             </button>
           </template>
         </SourceIPInput>
@@ -77,8 +62,6 @@
         :animation="150"
         :handle="'.drag-handle'"
         :item-key="'uuid'"
-        @start="disableSwipe = true"
-        @end="disableSwipe = false"
       >
         <template #item="{ element: sourceIP }">
           <div class="border-base-content/10 rounded-box border p-2.5">
@@ -87,23 +70,14 @@
               @update:model-value="handlerLabelUpdate"
             >
               <template #prefix>
-                <ChevronUpDownIcon
-                  class="drag-handle h-4 w-4 shrink-0 cursor-grab"
-                  aria-hidden="true"
-                />
+                <ChevronUpDownIcon class="drag-handle h-4 w-4 shrink-0 cursor-grab" />
               </template>
               <template #default>
                 <button
-                  type="button"
                   class="btn btn-circle btn-ghost btn-sm"
-                  :aria-label="$t('deleteSourceIPLabel')"
-                  :title="$t('deleteSourceIPLabel')"
                   @click="() => handlerLabelRemove(sourceIP.id)"
                 >
-                  <TrashIcon
-                    class="h-4 w-4"
-                    aria-hidden="true"
-                  />
+                  <TrashIcon class="h-4 w-4" />
                 </button>
               </template>
             </SourceIPInput>
@@ -116,7 +90,6 @@
 
 <script setup lang="ts">
 import SettingItem from '@/components/settings/SettingItem.vue'
-import { disableSwipe } from '@/composables/swipe'
 import { sourceIPLabelList } from '@/store/settings'
 import type { SourceIPLabel } from '@/types'
 import {

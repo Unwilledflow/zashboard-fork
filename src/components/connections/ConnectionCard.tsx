@@ -1,25 +1,32 @@
+import { can } from '@/assembly/backend'
 import {
-  blockConnectionByIdAPI,
-  disconnectByIdAPI,
+  blockConnectionById,
+  disconnectById,
   getConnectionDisplayValue,
 } from '@/assembly/connections'
-import { useBounceOnVisible } from '@/composables/bouncein'
-import { useConnections } from '@/composables/connections'
+import { useBounceOnVisible } from '@/composables/use-bounce-on-visible'
+import { useConnections } from '@/composables/use-connections'
 import {
   CONNECTION_TAB_TYPE,
   CONNECTIONS_TABLE_ACCESSOR_KEY,
   PROXY_CHAIN_DIRECTION,
 } from '@/constant'
 import { getConnectionChains, getConnectionSmartBlock } from '@/helper'
-import { connectionFilter, connectionTabShow } from '@/store/connections'
+import { notifyRequestError } from '@/helper/request-error'
+import {
+  connectionFilter,
+  connectionTabShow,
+  isClosedConnection,
+  showClosedOnly,
+} from '@/store/connections'
 import { connectionCardLines, proxyChainDirection, showFullProxyChain } from '@/store/settings'
 import type { Connection } from '@/types'
 import {
-  ArrowDownCircleIcon,
   ArrowDownIcon,
+  ArrowDownTrayIcon,
   ArrowRightCircleIcon,
-  ArrowUpCircleIcon,
   ArrowUpIcon,
+  ArrowUpTrayIcon,
   NoSymbolIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
@@ -139,27 +146,27 @@ export default defineComponent<{
           </span>
         ),
         [CONNECTIONS_TABLE_ACCESSOR_KEY.Download]: () => (
-          <div class="flex items-center text-xs whitespace-nowrap">
+          <div class="mr-1 flex items-center gap-1 text-xs whitespace-nowrap">
+            <ArrowDownTrayIcon class="text-success h-3.5 w-3.5 shrink-0" />
             {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.Download)}
-            <ArrowDownIcon class="text-success ml-1 h-3 w-3" />
           </div>
         ),
         [CONNECTIONS_TABLE_ACCESSOR_KEY.Upload]: () => (
-          <div class="flex items-center text-xs whitespace-nowrap">
+          <div class="mr-1 flex items-center gap-1 text-xs whitespace-nowrap">
+            <ArrowUpTrayIcon class="text-info h-3.5 w-3.5 shrink-0" />
             {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.Upload)}
-            <ArrowUpIcon class="text-info ml-1 h-3 w-3" />
           </div>
         ),
         [CONNECTIONS_TABLE_ACCESSOR_KEY.DlSpeed]: () => (
-          <div class="flex items-center text-xs whitespace-nowrap">
+          <div class="mr-1 flex items-center gap-1 text-xs whitespace-nowrap">
+            <ArrowDownIcon class="text-success h-3 w-3 shrink-0 stroke-2" />
             {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.DlSpeed)}
-            <ArrowDownCircleIcon class="text-success ml-1 h-4 w-4" />
           </div>
         ),
         [CONNECTIONS_TABLE_ACCESSOR_KEY.UlSpeed]: () => (
-          <div class="flex items-center text-xs whitespace-nowrap">
+          <div class="mr-1 flex items-center gap-1 text-xs whitespace-nowrap">
+            <ArrowUpIcon class="text-info h-3 w-3 shrink-0 stroke-2" />
             {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.UlSpeed)}
-            <ArrowUpCircleIcon class="text-info ml-1 h-4 w-4" />
           </div>
         ),
         [CONNECTIONS_TABLE_ACCESSOR_KEY.ConnectTime]: () => (
@@ -177,28 +184,15 @@ export default defineComponent<{
             {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.InboundUser)}
           </div>
         ),
-        [CONNECTIONS_TABLE_ACCESSOR_KEY.Protocol]: () => (
-          <div class="whitespace-nowrap">
-            {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.Protocol)}
-          </div>
-        ),
-        [CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundType]: () => (
-          <div class="whitespace-nowrap">
-            {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundType)}
-          </div>
-        ),
-        [CONNECTIONS_TABLE_ACCESSOR_KEY.FromOutbound]: () => (
-          <div class="whitespace-nowrap">
-            {highlightedText(CONNECTIONS_TABLE_ACCESSOR_KEY.FromOutbound)}
-          </div>
-        ),
         [CONNECTIONS_TABLE_ACCESSOR_KEY.Close]: () => {
+          if (!can('connectionsClose')) return <div></div>
+
           const closeButton = (
             <button
               class="btn btn-circle btn-xs"
               onClick={(e) => {
                 e.stopPropagation()
-                disconnectByIdAPI(conn.id)
+                disconnectById(conn.id).catch(notifyRequestError)
               }}
             >
               <XMarkIcon class="h-4 w-4" />
@@ -211,7 +205,7 @@ export default defineComponent<{
                 class="btn btn-circle btn-xs"
                 onClick={(e) => {
                   e.stopPropagation()
-                  blockConnectionByIdAPI(conn.id)
+                  blockConnectionById(conn.id).catch(notifyRequestError)
                 }}
               >
                 <NoSymbolIcon class="h-4 w-4" />
@@ -227,21 +221,19 @@ export default defineComponent<{
           return closeButton
         },
       }
+      const isClosed = isClosedConnection(conn)
+      const dimmed =
+        isClosed && connectionTabShow.value === CONNECTION_TAB_TYPE.ALL && !showClosedOnly.value
+
       return (
         <div
-          class={[
-            'scroller-item text-base-content/65 flex cursor-pointer flex-col gap-1 px-3 py-2',
-          ]}
+          class="text-base-content/65 flex cursor-pointer flex-col gap-1 px-3 py-2"
           onClick={() => handlerInfo(conn)}
         >
           {connectionCardLines.value.map((line) => (
-            <div class="flex h-5 items-center gap-1 text-sm">
+            <div class={['flex h-5 items-center gap-1 text-sm', dimmed ? 'opacity-60' : '']}>
               {line
-                .filter(
-                  (key) =>
-                    key !== CONNECTIONS_TABLE_ACCESSOR_KEY.Close ||
-                    connectionTabShow.value !== CONNECTION_TAB_TYPE.CLOSED,
-                )
+                .filter((key) => key !== CONNECTIONS_TABLE_ACCESSOR_KEY.Close || !isClosed)
                 .map((key) => {
                   return componentMap[key]()
                 })}

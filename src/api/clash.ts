@@ -1,9 +1,11 @@
+import type { ProbeResult } from '@/helper/connectivity'
 import { getUrlFromBackend } from '@/helper/utils'
 import { activeBackend } from '@/store/setup'
 import type {
   Backend,
   Config,
   DNSQuery,
+  HonkStats,
   NodeRank,
   Proxy,
   ProxyProvider,
@@ -13,7 +15,8 @@ import type {
 import axios from 'axios'
 import { debounce } from 'lodash'
 import ReconnectingWebSocket from 'reconnectingwebsocket'
-import { ref } from 'vue'
+import { shallowRef } from 'vue'
+import './http'
 
 export const fetchClashVersion = () => axios.get<{ version: string }>('/version')
 
@@ -38,6 +41,23 @@ export const fetchProxyLatencyAPI = (proxyName: string, url: string, timeout: nu
   })
 }
 
+export const fetchProxyProviderLatencyAPI = (
+  providerName: string,
+  proxyName: string,
+  url: string,
+  timeout: number,
+) => {
+  return axios.get<{ delay: number }>(
+    `/providers/proxies/${encodeURIComponent(providerName)}/${encodeURIComponent(proxyName)}/healthcheck`,
+    {
+      params: {
+        url,
+        timeout,
+      },
+    },
+  )
+}
+
 export const fetchProxyGroupLatencyAPI = (proxyName: string, url: string, timeout: number) => {
   return axios.get<Record<string, number>>(`/group/${encodeURIComponent(proxyName)}/delay`, {
     params: {
@@ -45,25 +65,6 @@ export const fetchProxyGroupLatencyAPI = (proxyName: string, url: string, timeou
       timeout,
     },
   })
-}
-
-export const fetchSmartWeightsAPI = () => {
-  return axios.get<{
-    message: string
-    weights: Record<string, NodeRank[]>
-  }>(`/group/weights`)
-}
-
-// deprecated
-export const fetchSmartGroupWeightsAPI = (proxyName: string) => {
-  return axios.get<{
-    message: string
-    weights: NodeRank[]
-  }>(`/group/${encodeURIComponent(proxyName)}/weights`)
-}
-
-export const flushSmartGroupWeightsAPI = () => {
-  return axios.post(`/cache/smart/flush`)
 }
 
 export const fetchProxyProviderAPI = () => {
@@ -87,24 +88,12 @@ export const fetchRulesAPI = () => {
   return axios.get<{ rules: Rule[] }>('/rules')
 }
 
-export const toggleRuleDisabledAPI = (data: Record<number, boolean>) => {
-  return axios.patch(`/rules/disable`, data)
-}
-
-export const toggleRuleDisabledSingBoxAPI = (uuid: string) => {
-  return axios.put(`/rules/${encodeURIComponent(uuid)}`)
-}
-
 export const fetchRuleProvidersAPI = () => {
   return axios.get<{ providers: Record<string, RuleProvider> }>('/providers/rules')
 }
 
 export const updateRuleProviderAPI = (name: string) => {
   return axios.put(`/providers/rules/${encodeURIComponent(name)}`)
-}
-
-export const blockConnectionByIdAPI = (id: string) => {
-  return axios.delete(`/connections/smart/${id}`)
 }
 
 export const disconnectClashByIdAPI = (id: string) => {
@@ -131,54 +120,10 @@ export const flushDNSCacheAPI = () => {
   return axios.post('/cache/dns/flush')
 }
 
-export const reloadConfigsAPI = () => {
-  return axios.put('/configs?reload=true', { path: '', payload: '' })
-}
-
-export const updateConfigsAPI = (
-  config: { path?: string; payload?: string },
-  force: boolean = false,
-) => {
-  return axios.put(`/configs${force ? '?force=true' : ''}`, {
-    path: config.path || '',
-    payload: config.payload || '',
-  })
-}
-
-export const upgradeUIAPI = () => {
-  return axios.post('/upgrade/ui')
-}
-
-export const updateGeoDataAPI = () => {
-  return axios.post('/configs/geo')
-}
-
-export const upgradeCoreAPI = (type: 'release' | 'alpha' | 'auto') => {
-  const url = type === 'auto' ? '/upgrade' : `/upgrade?channel=${type}`
-
-  return axios.post(url)
-}
-
-export const restartCoreAPI = () => {
-  return axios.post('/restart')
-}
-
 export const queryDNSAPI = (params: { name: string; type: string }) => {
   return axios.get<DNSQuery>('/dns/query', {
     params,
   })
-}
-
-export const getStorageAPI = () => {
-  return axios.get<Record<string, unknown>>(`/storage/zashboard`)
-}
-
-export const setStorageAPI = (value: Record<string, string>) => {
-  return axios.put(`/storage/zashboard`, value)
-}
-
-export const deleteStorageAPI = () => {
-  return axios.delete(`/storage/zashboard`)
 }
 
 export const createClashWebSocket = <T>(url: string, searchParams?: Record<string, string>) => {
@@ -193,7 +138,7 @@ export const createClashWebSocket = <T>(url: string, searchParams?: Record<strin
     })
   }
 
-  const data = ref<T>()
+  const data = shallowRef<T>()
   const websocket = new ReconnectingWebSocket(resurl.toString())
 
   const close = () => {
@@ -212,9 +157,20 @@ export const createClashWebSocket = <T>(url: string, searchParams?: Record<strin
   }
 }
 
-export const probeClashChannel = async (backend: Backend, timeout: number) => {
+export const probeClashChannel = async (
+  backend: Backend,
+  timeout: number,
+  signal?: AbortSignal,
+): Promise<ProbeResult> => {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeout)
+  const onAbort = () => controller.abort()
+
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  const startAt = Date.now()
+  const latency = () => Date.now() - startAt
+
   try {
     const res = await fetch(`${getUrlFromBackend(backend)}/version`, {
       method: 'GET',
@@ -223,10 +179,109 @@ export const probeClashChannel = async (backend: Backend, timeout: number) => {
       },
       signal: controller.signal,
     })
-    return res.ok
-  } catch {
-    return false
+
+    if (res.ok) {
+      const data = await res.json().catch((error) => {
+        if (controller.signal.aborted) throw error
+        return null
+      })
+
+      if (typeof data?.version === 'string' && data.version.length > 0) {
+        return { ok: true, latency: latency() }
+      }
+
+      return {
+        ok: false,
+        latency: latency(),
+        kind: 'http',
+        message: 'Invalid Clash API version response',
+      }
+    }
+
+    return {
+      ok: false,
+      latency: latency(),
+      kind: res.status === 401 ? 'unauthorized' : 'http',
+      message: `HTTP ${res.status}`,
+    }
+  } catch (e) {
+    return {
+      ok: false,
+      latency: latency(),
+      kind: controller.signal.aborted ? 'timeout' : 'network',
+      message: e instanceof Error ? e.message : String(e),
+    }
   } finally {
     clearTimeout(timeoutId)
+    signal?.removeEventListener('abort', onAbort)
   }
+}
+
+export const toggleRuleDisabledAPI = (data: Record<number, boolean>) => {
+  return axios.patch(`/rules/disable`, data)
+}
+
+export const reloadConfigsAPI = () => {
+  return axios.put('/configs?reload=true', { path: '', payload: '' })
+}
+
+export const updateConfigsAPI = (
+  config: { path?: string; payload?: string },
+  force: boolean = false,
+) => {
+  return axios.put(`/configs${force ? '?force=true' : ''}`, {
+    path: config.path || '',
+    payload: config.payload || '',
+  })
+}
+
+export const updateGeoDataAPI = () => {
+  return axios.post('/configs/geo')
+}
+
+export const upgradeCoreAPI = (type: 'release' | 'alpha' | 'auto') => {
+  const url = type === 'auto' ? '/upgrade' : `/upgrade?channel=${type}`
+
+  return axios.post(url)
+}
+
+export const restartCoreAPI = () => {
+  return axios.post('/restart')
+}
+
+export const upgradeUIAPI = () => {
+  return axios.post('/upgrade/ui')
+}
+
+export const getStorageAPI = () => {
+  return axios.get<Record<string, unknown>>(`/storage/zashboard`)
+}
+
+export const setStorageAPI = (value: Record<string, string>) => {
+  return axios.put(`/storage/zashboard`, value)
+}
+
+export const deleteStorageAPI = () => {
+  return axios.delete(`/storage/zashboard`)
+}
+
+export const fetchSmartWeightsAPI = () => {
+  return axios.get<{
+    message: string
+    weights: Record<string, NodeRank[]>
+  }>(`/group/weights`)
+}
+
+export const flushSmartGroupWeightsAPI = () => {
+  return axios.post(`/cache/smart/flush`)
+}
+
+export const blockConnectionByIdAPI = (id: string) => {
+  return axios.delete(`/connections/smart/${id}`)
+}
+
+export const fetchHonkStatsAPI = () => axios.get<HonkStats>('/stats')
+
+export const toggleRuleDisabledRefindAPI = (uuid: string) => {
+  return axios.put(`/rules/${encodeURIComponent(uuid)}`)
 }

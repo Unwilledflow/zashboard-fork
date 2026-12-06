@@ -1,7 +1,7 @@
 <template>
   <div
     ref="parentRef"
-    class="smooth-scroll-container virtual-scroller-scroll flex h-full w-full flex-col overflow-y-auto overscroll-contain"
+    class="flex h-full w-full flex-col overflow-y-auto"
   >
     <slot name="before" />
     <div
@@ -12,25 +12,19 @@
       v-if="data.length > 0"
     >
       <div
-        :class="['base-container glass virtual-scroller absolute right-3 left-3', contentClass]"
+        :class="['absolute top-3 right-3 left-3', contentClass]"
         :style="{
-          top: `${paddingTop + 12}px`,
-          height: `${virtualContentSize}px`,
+          transform: `translateY(${virtualRows[0]?.start ?? 0}px)`,
         }"
       >
         <div
-          class="virtual-scroller-window absolute top-0 right-0 left-0"
-          :style="{
-            transform: `translate3d(0, ${virtualOffset}px, 0)`,
-          }"
+          v-for="row in virtualRows"
+          :key="row.key.toString()"
+          :data-index="row.index"
+          :ref="(ref) => measureElement(ref as Element | null)"
+          class="pb-2"
         >
-          <div
-            v-for="row in virtualRows"
-            :key="row.key.toString()"
-            :data-index="row.index"
-            :ref="props.dynamicSize ? (ref) => measureElement(ref as Element | null) : undefined"
-            :class="getBorderClass(row.index)"
-          >
+          <div class="base-container">
             <slot
               :item="data[row.index]"
               :index="row.index"
@@ -41,23 +35,18 @@
     </div>
     <div
       v-else
-      class="m-3"
+      class="base-container m-3 flex-row p-3 text-sm"
       :style="{ marginTop: `${paddingTop + 12}px`, marginBottom: `${paddingBottom}px` }"
     >
-      <EmptyState
-        :icon="CircleStackIcon"
-        :title="$t('noData')"
-      />
+      {{ $t('noData') }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import EmptyState from '@/components/common/EmptyState.vue'
-import { usePaddingForViews } from '@/composables/paddingViews'
-import { CircleStackIcon } from '@heroicons/vue/24/outline'
+import { usePaddingForViews } from '@/composables/use-padding-for-views'
 import { useVirtualizer } from '@tanstack/vue-virtual'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 const { paddingTop, paddingBottom } = usePaddingForViews({
   offsetTop: 0,
@@ -71,77 +60,40 @@ const props = withDefaults(
     size?: number
     overscan?: number
     contentClass?: string
-    dynamicSize?: boolean
+    getItemKey?: (item: unknown, index: number) => string | number
   }>(),
   {
     data: () => [],
     size: 64,
     overscan: 24,
     contentClass: '',
-    dynamicSize: false,
   },
 )
 
-const virtualOptions = computed(() => {
+const virutalOptions = computed(() => {
   return {
     count: props.data.length,
     getScrollElement: () => parentRef.value,
     estimateSize: () => props.size,
+    getItemKey: (index: number) => props.getItemKey?.(props.data[index], index) ?? index,
     overscan: props.overscan,
     paddingStart: paddingTop.value,
     paddingEnd: paddingBottom.value + 24,
   }
 })
 
-const rowVirtualizer = useVirtualizer(virtualOptions)
+const rowVirtualizer = useVirtualizer(virutalOptions)
 const virtualRows = computed(() => rowVirtualizer.value.getVirtualItems())
 const totalSize = computed(() => rowVirtualizer.value.getTotalSize())
-const virtualContentSize = computed(() =>
-  Math.max(0, totalSize.value - paddingTop.value - paddingBottom.value - 24),
-)
-const virtualOffset = computed(() =>
-  Math.max(0, (virtualRows.value[0]?.start ?? paddingTop.value) - paddingTop.value),
-)
-const getBorderClass = (index: number) => {
-  if (index !== 0) {
-    return 'border-base-border border-t'
-  }
-  return ''
-}
-
-const pendingMeasureElements = new Set<Element>()
-let measureFrame: number | undefined
-
-const flushMeasureElements = () => {
-  measureFrame = undefined
-
-  const elements = Array.from(pendingMeasureElements)
-  pendingMeasureElements.clear()
-
-  for (const el of elements) {
-    rowVirtualizer.value.measureElement(el)
-  }
-}
-
 const measureElement = (el: Element | null) => {
   if (!el) {
     return
   }
 
-  pendingMeasureElements.add(el)
-
-  if (measureFrame === undefined) {
-    measureFrame = requestAnimationFrame(flushMeasureElements)
-  }
+  nextTick(() => {
+    rowVirtualizer.value.measureElement(el)
+  })
 
   return undefined
 }
-
-onBeforeUnmount(() => {
-  if (measureFrame !== undefined) {
-    cancelAnimationFrame(measureFrame)
-  }
-
-  pendingMeasureElements.clear()
-})
 </script>

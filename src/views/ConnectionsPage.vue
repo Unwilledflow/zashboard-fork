@@ -4,32 +4,42 @@
     :style="!isConnectionCard && padding"
   >
     <template v-if="isConnectionCard">
-      <ErrorBoundary @retry="() => {}">
-        <ConnectionCardList />
-      </ErrorBoundary>
+      <ConnectionCardList />
     </template>
     <template v-else>
       <ConnectionCtrl />
-      <ErrorBoundary @retry="() => {}">
-        <ConnectionTable />
-      </ErrorBoundary>
+      <ConnectionTable />
     </template>
     <ConnectionDetails />
   </div>
 </template>
 
 <script setup lang="ts">
-import ErrorBoundary from '@/components/common/ErrorBoundary.vue'
+import { setConnectionGeoIPEnabled } from '@/api/connection-geoip'
 import ConnectionCardList from '@/components/connections/ConnectionCardList.vue'
 import ConnectionDetails from '@/components/connections/ConnectionDetails.vue'
 import ConnectionTable from '@/components/connections/ConnectionTable.vue'
 import ConnectionCtrl from '@/components/controls/ConnectionCtrl.tsx'
-import { usePaddingForViews } from '@/composables/paddingViews'
-import { isConnectionCard } from '@/store/settings'
+import { usePaddingForViews } from '@/composables/use-padding-for-views'
+import { CONNECTIONS_TABLE_ACCESSOR_KEY } from '@/constant'
+import { connectionCardGroupKey } from '@/store/connections'
+import { connectionCardLines, connectionTableColumns, isConnectionCard } from '@/store/settings'
+import { computed, onScopeDispose, watch } from 'vue'
+
 const { padding } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,
 })
+
+const isGeoIPVisible = computed(() =>
+  isConnectionCard.value
+    ? connectionCardGroupKey.value === CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP ||
+      connectionCardLines.value.some((line) => line.includes(CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP))
+    : connectionTableColumns.value.includes(CONNECTIONS_TABLE_ACCESSOR_KEY.GeoIP),
+)
+
+watch(isGeoIPVisible, setConnectionGeoIPEnabled, { immediate: true })
+onScopeDispose(() => setConnectionGeoIPEnabled(false))
 </script>
 
 <style>

@@ -7,171 +7,271 @@
     <div
       class="max-md:scrollbar-hidden relative h-full min-w-0 flex-1"
       :class="disableProxiesPageScroll ? 'overflow-y-hidden' : 'overflow-y-scroll'"
-      :style="scrollPaddingStyle"
-      :id="PROXIES_PAGE"
+      :style="padding"
       ref="proxiesRef"
       @scroll.passive="handleScroll"
     >
       <ProxiesCtrl />
       <FolderTopBar v-if="foldersUiVisible" />
-      <template v-if="displayTwoColumns">
-        <div class="grid grid-cols-2 gap-3 p-3 md:pr-2">
-          <div
-            v-for="idx in [0, 1]"
-            :key="idx"
-            class="flex flex-1 flex-col gap-3"
-          >
-            <component
-              v-for="name in twoColumnRenderPageItems[idx]"
-              :is="renderComponent"
-              :key="name"
-              :name="name"
-            />
-          </div>
-        </div>
-      </template>
       <div
-        class="grid grid-cols-1 gap-3 p-3 md:pr-2"
-        v-else
+        ref="columnsRef"
+        class="flex gap-3 p-3 md:pr-2"
       >
-        <component
-          v-for="name in renderPageItems"
-          :is="renderComponent"
-          :key="name"
-          :name="name"
-        />
+        <VirtualColumn
+          v-for="(items, idx) in columns"
+          :key="`${cardVariant}-${idx}`"
+          ref="columnRefs"
+          class="min-w-0 flex-1"
+          :data="items"
+          :scroll-element="proxiesRef"
+          :scroll-margin="scrollMargin"
+          :estimate-size="estimatedCardHeight"
+          :size-cache-key="cardVariant"
+        >
+          <template v-slot="{ item }: { item: string }">
+            <component
+              :is="renderComponent"
+              :name="item"
+            />
+          </template>
+        </VirtualColumn>
       </div>
     </div>
+    <ProxyGroupChainModal />
   </div>
 </template>
 
 <script setup lang="ts">
+import { proxiesTabShow } from '@/store/proxies'
+import VirtualColumn from '@/components/common/VirtualColumn.vue'
 import ProxiesCtrl from '@/components/controls/ProxiesCtrl'
 import FolderManagerPanel from '@/components/proxies/folders/FolderManagerPanel.vue'
 import FolderTopBar from '@/components/proxies/folders/FolderTopBar.vue'
 import ProxyGroup from '@/components/proxies/ProxyGroup.vue'
 import ProxyGroupForMobile from '@/components/proxies/ProxyGroupForMobile.vue'
 import ProxyProvider from '@/components/proxies/ProxyProvider.vue'
-import { usePaddingForViews } from '@/composables/paddingViews'
-import {
-  disableProxiesPageScroll,
-  isProxiesPageMounted,
-  renderProxiesPageItems,
-} from '@/composables/proxies'
+import ProxyGroupChainModal from '@/components/proxies/ProxyGroupChainModal.vue'
+import { usePaddingForViews } from '@/composables/use-padding-for-views'
+import { disableProxiesPageScroll, renderProxiesPageItems } from '@/helper/proxies'
 import { PROXY_TAB_TYPE } from '@/constant'
-import { isMiddleScreen, PROXIES_PAGE } from '@/helper/utils'
+import { isMiddleScreen } from '@/helper/utils'
 import { fetchProxies } from '@/assembly/proxies'
-import { proxiesTabShow } from '@/assembly/proxies'
 import { disableProxiesPageTextSelect, twoColumnProxyGroup } from '@/store/settings'
-import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxyFolders'
-import { useSessionStorage } from '@vueuse/core'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { folderManagerOpen, isProxyFolderModeActive } from '@/store/proxy-folders'
+import { useResizeObserver, useSessionStorage } from '@vueuse/core'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const { paddingTop, paddingBottom } = usePaddingForViews({
+const { padding } = usePaddingForViews({
   offsetTop: 0,
   offsetBottom: 0,
 })
-const scrollPaddingStyle = computed(() => ({
-  paddingTop: isMiddleScreen.value ? `${paddingTop.value}px` : undefined,
-  scrollPaddingBottom: isMiddleScreen.value ? `${paddingBottom.value}px` : undefined,
-}))
 const renderPageItems = renderProxiesPageItems
-const proxiesRef = ref()
-const scrollStatus = useSessionStorage('cache/proxies-scroll-status', {
-  [PROXY_TAB_TYPE.PROVIDER]: 0,
-  [PROXY_TAB_TYPE.PROXIES]: 0,
-})
-let scrollSaveFrame: number | undefined
-let restoreScrollFrame: number | undefined
-let mountedTimer: ReturnType<typeof setTimeout> | undefined
-let restoreScrollSeq = 0
+const proxiesRef = ref<HTMLElement | null>(null)
 
-const saveScrollStatus = () => {
-  scrollSaveFrame = undefined
-  if (!proxiesRef.value) return
-  scrollStatus.value[proxiesTabShow.value] = proxiesRef.value.scrollTop
+type ScrollAnchor = {
+  item: string
+  offset: number
+  scrollTop: number
 }
+type SavedScrollPosition = ScrollAnchor | number
+type VirtualColumnRef = {
+  scrollToItem: (name: string) => boolean
+  correctScrollBy: (delta: number) => void
+}
+
+const scrollStatus = useSessionStorage<Record<PROXY_TAB_TYPE, SavedScrollPosition>>(
+  'cache/proxies-scroll-status',
+  {
+    [PROXY_TAB_TYPE.PROVIDER]: 0,
+    [PROXY_TAB_TYPE.PROXIES]: 0,
+  },
+)
+const columnRefs = ref<VirtualColumnRef[]>([])
+let saveFrame = 0
 
 const handleScroll = () => {
-  if (scrollSaveFrame !== undefined) return
-  scrollSaveFrame = requestAnimationFrame(saveScrollStatus)
-}
+  if (!proxiesRef.value) return
 
-const waitTickUntilReady = (
-  targetTab: PROXY_TAB_TYPE,
-  sequence: number,
-  startTime = performance.now(),
-) => {
-  if (sequence !== restoreScrollSeq) return
+  if (!restoringScroll && !saveFrame) {
+    const tab = proxiesTabShow.value
 
-  const proxiesEl = proxiesRef.value
-  const isTimedOut = performance.now() - startTime > 300
-  const targetScrollTop = scrollStatus.value[targetTab]
-
-  if (isTimedOut || (proxiesEl && proxiesEl.scrollHeight > targetScrollTop)) {
-    if (!proxiesEl) return
-    if (sequence !== restoreScrollSeq || proxiesTabShow.value !== targetTab) return
-    proxiesEl.scrollTop = targetScrollTop
-  } else {
-    if (restoreScrollFrame !== undefined) cancelAnimationFrame(restoreScrollFrame)
-    restoreScrollFrame = requestAnimationFrame(() => {
-      restoreScrollFrame = undefined
-      waitTickUntilReady(targetTab, sequence, startTime)
+    saveFrame = requestAnimationFrame(() => {
+      saveFrame = 0
+      saveScrollPosition(tab)
     })
   }
+  syncScrollMargin()
 }
 
-const scheduleScrollRestore = () => {
-  const targetTab = proxiesTabShow.value
-  const sequence = ++restoreScrollSeq
+const columnsRef = ref<HTMLElement | null>(null)
+const scrollMargin = ref(0)
+const syncScrollMargin = () => {
+  scrollMargin.value = columnsRef.value?.offsetTop ?? 0
+}
 
-  if (restoreScrollFrame !== undefined) {
-    cancelAnimationFrame(restoreScrollFrame)
-    restoreScrollFrame = undefined
+const SCROLL_RESTORE_TIMEOUT = 1000
+let restoreFrame = 0
+let restoreToken = 0
+let restoringScroll = false
+
+const findAnchorElement = (item?: string) => {
+  const renderedItems = columnsRef.value?.querySelectorAll<HTMLElement>('[data-proxy-page-item]')
+
+  if (!renderedItems) return null
+
+  if (item !== undefined) {
+    return [...renderedItems].find((element) => element.dataset.proxyPageItem === item) ?? null
   }
 
-  nextTick(() => {
-    waitTickUntilReady(targetTab, sequence)
-  })
+  const viewportTop = proxiesRef.value?.getBoundingClientRect().top ?? 0
+  let anchor: HTMLElement | null = null
+  let anchorTop = Infinity
+
+  for (const element of renderedItems) {
+    const rect = element.getBoundingClientRect()
+
+    if (rect.bottom <= viewportTop || rect.top >= anchorTop) continue
+
+    anchor = element
+    anchorTop = rect.top
+  }
+
+  return anchor
 }
 
-watch(proxiesTabShow, scheduleScrollRestore)
+const saveScrollPosition = (tab = proxiesTabShow.value) => {
+  if (!proxiesRef.value || restoringScroll) return
 
-isProxiesPageMounted.value = false
+  const anchor = findAnchorElement()
+
+  scrollStatus.value[tab] = anchor
+    ? {
+        item: anchor.dataset.proxyPageItem!,
+        offset: anchor.getBoundingClientRect().top - proxiesRef.value.getBoundingClientRect().top,
+        scrollTop: proxiesRef.value.scrollTop,
+      }
+    : proxiesRef.value.scrollTop
+}
+
+const restoreScrollPosition = (tab = proxiesTabShow.value) => {
+  const token = ++restoreToken
+  const saved = scrollStatus.value[tab]
+  const fallbackTop = Math.max(0, Number(typeof saved === 'number' ? saved : saved?.scrollTop) || 0)
+  const startTime = performance.now()
+  let stableFrames = 0
+  let anchorColumn: VirtualColumnRef | undefined
+
+  cancelAnimationFrame(restoreFrame)
+  restoringScroll = true
+
+  const restoreWhenReady = () => {
+    if (token !== restoreToken) return
+
+    const proxiesEl = proxiesRef.value
+
+    if (!proxiesEl) return
+
+    const isTimedOut = performance.now() - startTime >= SCROLL_RESTORE_TIMEOUT
+
+    if (typeof saved !== 'number' && saved?.item) {
+      anchorColumn ??= columnRefs.value.find((column) => column.scrollToItem(saved.item))
+
+      const anchor = findAnchorElement(saved.item)
+
+      if (anchor) {
+        const currentOffset =
+          anchor.getBoundingClientRect().top - proxiesEl.getBoundingClientRect().top
+        const delta = currentOffset - saved.offset
+
+        if (Math.abs(delta) > 1) {
+          anchorColumn?.correctScrollBy(delta)
+          stableFrames = 0
+        } else {
+          stableFrames++
+        }
+
+        if (stableFrames >= 3 || isTimedOut) {
+          finishRestore()
+
+          return
+        }
+      }
+
+      if (!isTimedOut) {
+        restoreFrame = requestAnimationFrame(restoreWhenReady)
+
+        return
+      }
+    }
+
+    proxiesEl.scrollTop = Math.min(
+      fallbackTop,
+      Math.max(0, proxiesEl.scrollHeight - proxiesEl.clientHeight),
+    )
+    finishRestore()
+  }
+
+  const finishRestore = () => {
+    restoreFrame = 0
+    restoringScroll = false
+    syncScrollMargin()
+  }
+
+  restoreFrame = requestAnimationFrame(restoreWhenReady)
+}
+
+watch(proxiesTabShow, (tab, previousTab) => {
+  cancelAnimationFrame(saveFrame)
+  saveFrame = 0
+  saveScrollPosition(previousTab)
+
+  nextTick(() => restoreScrollPosition(tab))
+})
 
 onMounted(() => {
-  mountedTimer = setTimeout(() => {
-    mountedTimer = undefined
-    isProxiesPageMounted.value = true
-    nextTick(() => {
-      scheduleScrollRestore()
-      fetchProxies()
-    })
+  nextTick(() => {
+    syncScrollMargin()
+    restoreScrollPosition()
+  })
+  setTimeout(() => {
+    fetchProxies()
   })
 })
 
-onUnmounted(() => {
-  if (mountedTimer !== undefined) clearTimeout(mountedTimer)
-  if (restoreScrollFrame !== undefined) cancelAnimationFrame(restoreScrollFrame)
-  if (scrollSaveFrame !== undefined) {
-    cancelAnimationFrame(scrollSaveFrame)
-    saveScrollStatus()
-  }
-  restoreScrollSeq++
-  isProxiesPageMounted.value = false
+onBeforeUnmount(() => {
+  cancelAnimationFrame(saveFrame)
+  saveFrame = 0
+  saveScrollPosition()
+  restoreToken++
+  cancelAnimationFrame(restoreFrame)
 })
 
-const renderComponent = computed(() => {
+const cardType = computed(() => {
   if (proxiesTabShow.value === PROXY_TAB_TYPE.PROVIDER) {
-    return ProxyProvider
+    return 'provider' as const
   }
 
   if (isMiddleScreen.value && displayTwoColumns.value) {
+    return 'mobile' as const
+  }
+
+  return 'group' as const
+})
+
+const renderComponent = computed(() => {
+  if (cardType.value === 'provider') {
+    return ProxyProvider
+  }
+
+  if (cardType.value === 'mobile') {
     return ProxyGroupForMobile
   }
 
   return ProxyGroup
 })
+
+const cardVariant = computed(() => `${cardType.value}:${displayTwoColumns.value ? 2 : 1}`)
+const estimatedCardHeight = computed(() => (cardType.value === 'mobile' ? 88 : 112))
 
 const foldersUiVisible = computed(
   () => isProxyFolderModeActive.value && proxiesTabShow.value === PROXY_TAB_TYPE.PROXIES,
@@ -184,13 +284,16 @@ const displayTwoColumns = computed(() => {
   return twoColumnProxyGroup.value && renderPageItems.value.length > 1
 })
 
-const twoColumnRenderPageItems = computed(() => {
-  const columns: [string[], string[]] = [[], []]
+const filterContent: <T>(all: T[], target: number) => T[] = (all, target) => {
+  return all.filter((_, index: number) => index % 2 === target)
+}
 
-  renderPageItems.value.forEach((name, index) => {
-    columns[index % 2].push(name)
-  })
+const columns = computed(() =>
+  displayTwoColumns.value
+    ? [filterContent(renderPageItems.value, 0), filterContent(renderPageItems.value, 1)]
+    : [renderPageItems.value],
+)
 
-  return columns
-})
+useResizeObserver(proxiesRef, syncScrollMargin)
+watch([foldersUiVisible, displayTwoColumns, isMiddleScreen], () => nextTick(syncScrollMargin))
 </script>

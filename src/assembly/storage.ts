@@ -1,19 +1,23 @@
-// 组装层 · storage。/storage/zashboard 为 Clash core 提供的设置同步端点,
-// sing-box native 不支持,故 sing-box 后端下为 no-op。
-import {
-  deleteStorageAPI as deleteClashStorageAPI,
-  getStorageAPI as getClashStorageAPI,
-  setStorageAPI as setClashStorageAPI,
-} from '@/api/clash'
-import { isSingboxBackend } from './backend'
+import { can } from './backend'
+import { driver } from './driver'
+import { coreReady } from './version'
 
-export const getStorageAPI = () =>
-  isSingboxBackend.value
-    ? Promise.reject<{ data: Record<string, unknown> }>('unsupported')
-    : getClashStorageAPI()
+export const getSyncedSettings = async () => {
+  await coreReady()
 
-export const setStorageAPI = (value: Record<string, string>) =>
-  isSingboxBackend.value ? Promise.resolve() : setClashStorageAPI(value)
+  if (!can('syncSettings')) return Promise.reject<Record<string, unknown>>('unsupported')
 
-export const deleteStorageAPI = () =>
-  isSingboxBackend.value ? Promise.resolve() : deleteClashStorageAPI()
+  return driver().system.getStorage()
+}
+
+export const setSyncedSettings = async (value: Record<string, string>) => {
+  await coreReady()
+
+  return can('syncSettings') ? driver().system.setStorage(value) : undefined
+}
+
+export const deleteSyncedSettings = async () => {
+  await coreReady()
+
+  return can('syncSettings') ? driver().system.deleteStorage() : undefined
+}

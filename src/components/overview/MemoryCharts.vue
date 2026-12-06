@@ -1,19 +1,22 @@
 <template>
-  <BasicCharts
+  <TimeSeriesChart
+    :title="$t('memoryUsage')"
     :data="chartsData"
     :label-formatter="labelFormatter"
-    :tool-tip-formatter="tooltipFormatter"
-    :min="100 * 1024 * 1024"
+    :tooltip-formatter="tooltipFormatter"
+    :y-axis-floor="100 * 1024 * 1024"
+    :window-seconds="timeSaved"
   />
 </template>
 
 <script setup lang="ts">
-import { getToolTipForParams } from '@/helper'
+import { memoryHistory, timeSaved } from '@/assembly/overview'
+import TimeSeriesChart from '@/components/charts/TimeSeriesChart.vue'
+import { formatHistoryTooltipParam } from '@/components/charts/chart-tooltip'
+import type { ChartTooltipParam } from '@/components/charts/chart-types'
 import { prettyBytesHelper } from '@/helper/utils'
-import { memoryHistory } from '@/store/overview'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BasicCharts from './BasicCharts.vue'
 
 const { t } = useI18n()
 const chartsData = computed(() => {
@@ -31,10 +34,7 @@ const labelFormatter = (value: number) => {
     binary: true,
   })}`
 }
-const tooltipFormatter = (value: ToolTipParams[]) => {
-  return getToolTipForParams(value[0], {
-    binary: true,
-    suffix: '',
-  })
+const tooltipFormatter = (value: ChartTooltipParam[]) => {
+  return value.map((item) => formatHistoryTooltipParam(item, { binary: true })).join('')
 }
 </script>

@@ -3,7 +3,11 @@
     class="btn btn-sm"
     @click="dashboardSettingsDialogShow = true"
   >
-    {{ $t('dashboardSettings') }}
+    <Cog6ToothIcon
+      v-if="iconOnly"
+      class="h-4 w-4"
+    />
+    <template v-else>{{ $t('dashboardSettings') }}</template>
   </button>
   <DialogWrapper
     v-model="dashboardSettingsDialogShow"
@@ -31,7 +35,7 @@
             :disabled="isStorageSubmitting"
             @click="handlerClickUploadSettings"
           >
-            {{ $t('uploadSettings') }}
+            <ArrowUpTrayIcon class="h-4 w-4" />
           </button>
         </div>
         <div class="setting-item">
@@ -43,7 +47,7 @@
             :disabled="isStorageSubmitting"
             @click="handlerClickSyncSettings"
           >
-            {{ $t('syncSettings') }}
+            <ArrowDownTrayIcon class="h-4 w-4" />
           </button>
         </div>
         <div class="setting-item">
@@ -57,7 +61,7 @@
             :disabled="isStorageSubmitting"
             @click="handlerClickDeleteUploadedSettings"
           >
-            {{ $t('delete') }}
+            <TrashIcon class="h-4 w-4" />
           </button>
         </div>
         <div class="setting-item">
@@ -68,6 +72,21 @@
             v-model="autoSyncSettings"
             type="checkbox"
             class="toggle"
+          />
+        </div>
+        <div
+          v-if="autoSyncSettings || skipSyncSettingsConfirm"
+          class="setting-item"
+        >
+          <div class="setting-item-label">
+            {{ $t('confirmBeforeOverride') }}
+          </div>
+          <input
+            v-model="skipSyncSettingsConfirm"
+            type="checkbox"
+            class="toggle"
+            :true-value="false"
+            :false-value="true"
           />
         </div>
       </div>
@@ -85,8 +104,7 @@
           class="btn btn-sm"
           @click="exportSettings"
         >
-          {{ $t('exportSettings') }}
-          <ArrowDownCircleIcon class="h-4 w-4" />
+          <ArrowUpTrayIcon class="h-4 w-4" />
         </button>
       </div>
       <div class="setting-item">
@@ -97,8 +115,7 @@
           class="btn btn-sm"
           @click="importSettingsFromFile"
         >
-          {{ $t('importFromFile') }}
-          <ArrowUpCircleIcon class="h-4 w-4" />
+          <ArrowDownTrayIcon class="h-4 w-4" />
         </button>
       </div>
     </div>
@@ -115,7 +132,7 @@
           <div class="join flex-1">
             <TextInput
               v-model="importSettingsUrl"
-              class="max-w-none flex-1"
+              class="join-item max-w-none flex-1"
             />
             <button
               class="btn btn-sm join-item"
@@ -160,6 +177,21 @@
           class="toggle"
         />
       </div>
+      <div
+        v-if="autoImportSettings || skipImportSettingsConfirm"
+        class="setting-item"
+      >
+        <div class="setting-item-label">
+          {{ $t('confirmBeforeOverride') }}
+        </div>
+        <input
+          v-model="skipImportSettingsConfirm"
+          type="checkbox"
+          class="toggle"
+          :true-value="false"
+          :false-value="true"
+        />
+      </div>
     </div>
     <input
       ref="inputRef"
@@ -172,31 +204,35 @@
 </template>
 
 <script setup lang="ts">
-import { deleteStorageAPI, setStorageAPI } from '@/assembly/storage'
-import { isSingBoxCore } from '@/assembly/version'
+import { deleteSyncedSettings, setSyncedSettings } from '@/assembly/storage'
+import { can } from '@/assembly/backend'
 import {
   autoImportSettings,
   autoSyncSettings,
   DEFAULT_SETTINGS_URL,
   importSettingsFromUrl,
   importSettingsUrl,
+  skipImportSettingsConfirm,
+  skipSyncSettingsConfirm,
   syncSettingsFromCore,
-} from '@/helper/autoImportSettings'
+} from '@/helper/auto-import-settings'
 import { LOCAL_IMAGE } from '@/helper/indexeddb'
-import { showNotification } from '@/helper/notification'
-import { useTooltip } from '@/helper/tooltip'
+import { dismissNotification, notifyActionPending, showNotification } from '@/helper/notification'
+import { notifyRequestError } from '@/helper/request-error'
+import { useTooltip } from '@/composables/use-tooltip'
 import {
   applyDashboardSettingsToStorage,
   exportSettings,
   getDashboardSettingsFromStorage,
   resetSettings,
 } from '@/helper/utils'
-import { customBackgroundURL, displayAllFeatures } from '@/store/settings'
+import { customBackgroundURL } from '@/store/settings'
 import {
-  ArrowDownCircleIcon,
   ArrowDownTrayIcon,
-  ArrowUpCircleIcon,
+  ArrowUpTrayIcon,
+  Cog6ToothIcon,
   QuestionMarkCircleIcon,
+  TrashIcon,
 } from '@heroicons/vue/24/outline'
 import { twMerge } from 'tailwind-merge'
 import { computed, ref, watch } from 'vue'
@@ -204,10 +240,17 @@ import { useI18n } from 'vue-i18n'
 import DialogWrapper from './DialogWrapper.vue'
 import TextInput from './TextInput.vue'
 
+withDefaults(
+  defineProps<{
+    iconOnly?: boolean
+  }>(),
+  { iconOnly: false },
+)
+
 const inputRef = ref<HTMLInputElement>()
 const dashboardSettingsDialogShow = ref(false)
 const isStorageSubmitting = ref(false)
-const showSyncSettings = computed(() => !isSingBoxCore.value || displayAllFeatures.value)
+const showSyncSettings = computed(() => can('syncSettings'))
 
 const { showTip } = useTooltip()
 const { t } = useI18n()
@@ -238,13 +281,14 @@ const importSettingsFromFile = () => {
 }
 const importSettingsFromUrlHandler = async () => {
   dashboardSettingsDialogShow.value = false
-  await importSettingsFromUrl(true)
+  await importSettingsFromUrl({ force: true })
 }
 
 const handlerClickUploadSettings = async () => {
   if (isStorageSubmitting.value) return
 
   isStorageSubmitting.value = true
+  const notifyKey = notifyActionPending('uploadSettings')
   try {
     dashboardSettingsDialogShow.value = false
     const settings = getDashboardSettingsFromStorage()
@@ -259,8 +303,9 @@ const handlerClickUploadSettings = async () => {
       delete settings['config/icon-reflect-list']
     }
 
-    await setStorageAPI(settings)
+    await setSyncedSettings(settings)
     showNotification({
+      key: notifyKey,
       content: 'uploadSettingsSuccess',
       type: 'alert-success',
     })
@@ -270,6 +315,8 @@ const handlerClickUploadSettings = async () => {
         type: 'alert-warning',
       })
     }
+  } catch (e) {
+    notifyRequestError(e, notifyKey)
   } finally {
     isStorageSubmitting.value = false
   }
@@ -279,12 +326,16 @@ const handlerClickSyncSettings = async () => {
   if (isStorageSubmitting.value) return
 
   isStorageSubmitting.value = true
+  const notifyKey = notifyActionPending('syncSettings')
   try {
     dashboardSettingsDialogShow.value = false
     await syncSettingsFromCore({
       force: true,
       notify: true,
     })
+    dismissNotification(notifyKey)
+  } catch (e) {
+    notifyRequestError(e, notifyKey)
   } finally {
     isStorageSubmitting.value = false
   }
@@ -295,13 +346,17 @@ const handlerClickDeleteUploadedSettings = async () => {
   if (!window.confirm(t('deleteUploadedSettingsConfirm'))) return
 
   isStorageSubmitting.value = true
+  const notifyKey = notifyActionPending('deleteUploadedSettings')
   try {
-    await deleteStorageAPI()
+    await deleteSyncedSettings()
     dashboardSettingsDialogShow.value = false
     showNotification({
+      key: notifyKey,
       content: 'deleteUploadedSettingsSuccess',
       type: 'alert-success',
     })
+  } catch (e) {
+    notifyRequestError(e, notifyKey)
   } finally {
     isStorageSubmitting.value = false
   }
@@ -314,6 +369,8 @@ watch(autoSyncSettings, async (value, oldValue) => {
   try {
     dashboardSettingsDialogShow.value = false
     await syncSettingsFromCore()
+  } catch (e) {
+    notifyRequestError(e)
   } finally {
     isStorageSubmitting.value = false
   }

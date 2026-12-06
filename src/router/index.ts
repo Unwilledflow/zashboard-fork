@@ -1,6 +1,6 @@
-import { capabilities } from '@/assembly/backend'
 import { ROUTE_NAME } from '@/constant'
-import { renderRoutes } from '@/helper'
+import { resolvePageTransition } from '@/helper/page-transition'
+import { getLabelFromBackend } from '@/helper/utils'
 import { i18n } from '@/i18n'
 import { language } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
@@ -43,22 +43,11 @@ const childrenRouter = [
     component: RulesPage,
   },
   {
-    path: 'tools',
-    name: ROUTE_NAME.tools,
-    component: () => import('@/views/ToolsPage.vue'),
-  },
-  {
     path: 'settings',
     name: ROUTE_NAME.settings,
     component: SettingsPage,
   },
 ]
-
-// Routes that require a specific channel capability to be visitable.
-const ROUTE_CAPABILITY: Partial<Record<string, keyof typeof capabilities.value>> = {
-  [ROUTE_NAME.rules]: 'rules',
-  [ROUTE_NAME.tools]: 'tools',
-}
 
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -84,35 +73,17 @@ const router = createRouter({
 const title = useTitle('zashboard')
 const setTitleByName = (name: string | symbol | undefined) => {
   if (typeof name === 'string' && activeBackend.value) {
-    const backend = activeBackend.value
-    const prefix = backend.label || `${backend.host}:${backend.port}`
-    title.value = `${prefix} | ${i18n.global.t(name)}`
+    title.value = `${getLabelFromBackend(activeBackend.value)} | ${i18n.global.t(name)}`
   } else {
     title.value = 'zashboard'
   }
 }
 
 router.beforeEach((to, from) => {
-  const toIndex = renderRoutes.value.findIndex((item) => item === to.name)
-  const fromIndex = renderRoutes.value.findIndex((item) => item === from.name)
-
-  if (toIndex === 0 && fromIndex === renderRoutes.value.length - 1) {
-    to.meta.transition = 'slide-left'
-  } else if (toIndex === renderRoutes.value.length - 1 && fromIndex === 0) {
-    to.meta.transition = 'slide-right'
-  } else if (toIndex !== fromIndex) {
-    to.meta.transition = toIndex < fromIndex ? 'slide-right' : 'slide-left'
-  }
+  resolvePageTransition(to, from)
 
   if (!activeBackend.value && to.name !== ROUTE_NAME.setup) {
-    router.push({ name: ROUTE_NAME.setup, query: { setupMode: 'manual' } })
-    return
-  }
-
-  // Block navigation to a page the active backend's channels can't serve.
-  const requiredCap = typeof to.name === 'string' ? ROUTE_CAPABILITY[to.name] : undefined
-  if (requiredCap && !capabilities.value[requiredCap]) {
-    router.push({ name: ROUTE_NAME.proxies })
+    router.push({ name: ROUTE_NAME.setup, query: to.query })
   }
 })
 
@@ -124,14 +95,6 @@ watch([language, activeBackend], () => {
   setTimeout(() => {
     setTitleByName(router.currentRoute.value.name)
   })
-})
-
-watch(capabilities, (currentCapabilities) => {
-  const routeName = router.currentRoute.value.name
-  const requiredCap = typeof routeName === 'string' ? ROUTE_CAPABILITY[routeName] : undefined
-  if (requiredCap && !currentCapabilities[requiredCap]) {
-    router.push({ name: ROUTE_NAME.proxies })
-  }
 })
 
 export default router

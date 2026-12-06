@@ -13,12 +13,29 @@
   />
 </template>
 
-<script setup lang="ts">
+<script lang="ts">
 import DOMPurify from 'dompurify'
-import { computed } from 'vue'
 
 const DOM_STARTS_WITH = 'data:image/svg+xml,'
-const purifiedSvgCache = new Map<string, string>()
+
+const sanitizedCache = new Map<string, string>()
+
+const sanitizeIcon = (icon: string) => {
+  const raw = icon.slice(DOM_STARTS_WITH.length)
+  const cached = sanitizedCache.get(raw)
+
+  if (cached !== undefined) return cached
+
+  const pure = DOMPurify.sanitize(raw)
+
+  sanitizedCache.set(raw, pure)
+
+  return pure
+}
+</script>
+
+<script setup lang="ts">
+import { computed } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -45,14 +62,7 @@ const isDom = computed(() => {
 })
 
 const pureDom = computed(() => {
-  if (!isDom.value) return ''
-
-  const cached = purifiedSvgCache.get(props.icon)
-  if (cached !== undefined) return cached
-
-  const sanitized = DOMPurify.sanitize(props.icon.replace(DOM_STARTS_WITH, ''))
-
-  purifiedSvgCache.set(props.icon, sanitized)
-  return sanitized
+  if (!isDom.value) return
+  return sanitizeIcon(props.icon)
 })
 </script>

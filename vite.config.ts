@@ -41,8 +41,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'favicon-dark.svg'],
       workbox: {
-        // The bundle is above Workbox's 2 MiB default because sing-box native
-        // API support and the Tools page are always bundled.
+        // The globe is lazy-loaded, but its local textures and bundled attribution must
+        // remain available after the first PWA install/update for offline cache reuse.
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,webp,jpg,md}'],
+        // The main chunk sits at ~1.75 MiB — under Workbox's 2 MiB default, but not
+        // by enough to rely on. Keep the ceiling raised so it can't silently fall out
+        // of the precache (and stop working offline) the next time it grows a little.
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       manifest: {
@@ -82,34 +86,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      // mmdb-lib imports Node's `net`; back it with a tiny browser shim.
-      net: fileURLToPath(new URL('./src/helper/netShim.ts', import.meta.url)),
-    },
-  },
-  build: {
-    // Lift the chunk-size warning slightly so the per-route chunks below don't
-    // trigger noise — the real budget is enforced via manualChunks.
-    chunkSizeWarningLimit: 700,
-    rollupOptions: {
-      output: {
-        // Rolldown (Vite 8) only accepts the function form of manualChunks.
-        // Group heavy third-party libraries into their own vendor chunks so
-        // they are downloaded lazily alongside the route that needs them.
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return
-          if (id.includes('/echarts/') || id.includes('/zrender/')) return 'echarts'
-          if (id.includes('@tanstack/vue-table') || id.includes('@tanstack/vue-virtual')) {
-            return 'tanstack'
-          }
-          if (id.includes('/vue-json-pretty/')) return 'vue-json-pretty'
-          if (id.includes('/tippy.js/') || id.includes('/dompurify/')) return 'tooltip'
-          // NOTE: Tried isolating @vueuse/core and @heroicons/vue into their own
-          // chunks but both are reachable from the eager HomePage shell, so the
-          // cold first paint ended up downloading ~50 KB more gzip. Leave them
-          // in the main bundle — Rolldown will still de-duplicate across the
-          // lazy route chunks.
-        },
-      },
     },
   },
 })

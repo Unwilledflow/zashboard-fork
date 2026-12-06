@@ -5,19 +5,13 @@
       v-if="!isMiddleScreen"
     >
       <FolderIcon class="h-4 w-4" />
-      <h3 class="flex-1 text-sm font-medium">{{ $t('folder_manage') }}</h3>
+      <h3 class="flex-1 text-sm">{{ $t('folder_manage') }}</h3>
       <button
         v-if="!isMiddleScreen"
-        type="button"
         class="btn btn-circle btn-ghost btn-xs"
-        :aria-label="$t('close')"
-        :title="$t('close')"
         @click="folderManagerOpen = false"
       >
-        <XMarkIcon
-          class="h-4 w-4"
-          aria-hidden="true"
-        />
+        <XMarkIcon class="h-4 w-4" />
       </button>
     </header>
 
@@ -44,17 +38,10 @@
                 {{ folderCount(f.id) }}
               </span>
               <button
-                v-if="isCustomFolder(f.id)"
-                type="button"
                 class="btn btn-circle btn-ghost btn-xs"
-                aria-label="Edit folder"
-                title="Edit folder"
                 @click="onEdit(f.id)"
               >
-                <PencilSquareIcon
-                  class="h-3.5 w-3.5"
-                  aria-hidden="true"
-                />
+                <PencilSquareIcon class="h-3.5 w-3.5" />
               </button>
             </div>
           </template>
@@ -69,17 +56,11 @@
             @keydown.enter="onCreate"
           />
           <button
-            type="button"
             class="btn btn-sm btn-primary"
-            aria-label="Create folder"
-            title="Create folder"
             :disabled="!newName.trim()"
             @click="onCreate"
           >
-            <PlusIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
+            <PlusIcon class="h-4 w-4" />
           </button>
         </div>
       </footer>
@@ -101,10 +82,9 @@ import {
   folderCount,
   folderManagerOpen,
   folders,
-  isCustomFolder,
   reorderFolders,
   type Folder,
-} from '@/store/proxyFolders'
+} from '@/store/proxy-folders'
 import {
   Bars3Icon,
   FolderIcon,
@@ -115,7 +95,7 @@ import {
 import { computed, ref, watch } from 'vue'
 import Draggable from 'vuedraggable'
 import FolderEditor from './FolderEditor.vue'
-import { displayFolderName } from './folderName'
+import { displayFolderName } from './folder-name'
 
 const editingId = ref<string | null>(null)
 const newName = ref('')
@@ -129,9 +109,7 @@ const onReorder = (list: Folder[]) => {
 const onCreate = () => {
   const name = newName.value.trim()
   if (!name) return
-  const folder = createFolder(name)
-  activeFolderId.value = folder.id
-  editingId.value = folder.id
+  createFolder(name)
   newName.value = ''
 }
 

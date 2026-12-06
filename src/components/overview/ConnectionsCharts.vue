@@ -1,18 +1,21 @@
 <template>
-  <BasicCharts
+  <TimeSeriesChart
+    :title="$t('connections')"
     :data="chartsData"
     :label-formatter="labelFormatter"
-    :tool-tip-formatter="tooltipFormatter"
-    :min="100"
+    :tooltip-formatter="tooltipFormatter"
+    :y-axis-floor="100"
+    :window-seconds="timeSaved"
   />
 </template>
 
 <script setup lang="ts">
-import { connectionsHistory, timeSaved } from '@/store/overview'
-import dayjs from 'dayjs'
+import { connectionsHistory, timeSaved } from '@/assembly/overview'
+import TimeSeriesChart from '@/components/charts/TimeSeriesChart.vue'
+import { formatTimeSeriesTooltipParam } from '@/components/charts/chart-tooltip'
+import type { ChartTooltipParam } from '@/components/charts/chart-types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BasicCharts from './BasicCharts.vue'
 
 const { t } = useI18n()
 const chartsData = computed(() => {
@@ -24,23 +27,8 @@ const chartsData = computed(() => {
   ]
 })
 
-const labelFormatter = (value: number) => {
-  return `       ${value}`
-}
-const tooltipFormatter = (value: ToolTipParams[]) => {
-  return value
-    .map((item) => {
-      // fake data
-      if (item.data.name < timeSaved + 1) {
-        return
-      }
-      return `
-    <div class="flex items-center my-2 gap-1">
-      <div class="w-4 h-4 rounded-full" style="background-color: ${item.color}"></div>
-      ${item.seriesName}
-      (${dayjs(item.data.name).format('HH:mm:ss')}): ${item.data.value}
-    </div>`
-    })
-    .join('\n')
+const labelFormatter = (value: number) => String(value)
+const tooltipFormatter = (value: ChartTooltipParam[]) => {
+  return value.map((item) => formatTimeSeriesTooltipParam(item, String)).join('\n')
 }
 </script>

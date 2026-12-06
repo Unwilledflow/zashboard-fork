@@ -11,14 +11,32 @@ export const isPWA = (() => {
 })()
 
 export const prettyBytesHelper = (bytes: number, opts?: Options) => {
-  return prettyBytes(bytes, {
+  return prettyBytes(Number.isFinite(bytes) ? bytes : 0, {
     binary: false,
     ...opts,
   })
 }
 
+export const prettySpeedHelper = (bytes: number, opts?: Options) => {
+  const value = Number.isFinite(bytes) ? bytes : 0
+  const maximumFractionDigits = opts?.maximumFractionDigits ?? 1
+
+  return value < 1000
+    ? `${(value / 1000).toFixed(maximumFractionDigits)} kB`
+    : prettyBytesHelper(value, { maximumFractionDigits, ...opts })
+}
+
 export const fromNow = (timestamp: string | number) => {
   return dayjs(timestamp).fromNow()
+}
+
+export const prettyUptimeHelper = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds < 0) return '-'
+
+  const days = Math.floor(seconds / 86400)
+  const time = dayjs.duration(seconds % 86400, 'seconds').format('HH:mm:ss')
+
+  return days > 0 ? `${days}d ${time}` : time
 }
 
 export const getDashboardSettingsFromStorage = () => {
@@ -35,10 +53,8 @@ export const getDashboardSettingsFromStorage = () => {
 
 export const applyDashboardSettingsToStorage = (settings: Record<string, unknown>) => {
   for (const key in settings) {
-    const value = settings[key]
-
-    if (key.startsWith('config/') && typeof value === 'string') {
-      localStorage.setItem(key, value)
+    if (key.startsWith('config/')) {
+      localStorage.setItem(key, settings[key] as string)
     }
   }
 }
@@ -63,28 +79,25 @@ export const resetSettings = () => {
   window.location.reload()
 }
 
+export const getHostFromBackend = (end: { host: string; port: string }) => {
+  const host = end.host.includes(':') && !end.host.startsWith('[') ? `[${end.host}]` : end.host
+
+  return `${host}:${end.port}`
+}
+
 export const getUrlFromBackend = (end: {
   protocol: string
   host: string
   port: string
   secondaryPath?: string
 }) => {
-  return `${end.protocol}://${end.host}:${end.port}${end.secondaryPath || ''}`
+  return `${end.protocol}://${getHostFromBackend(end)}${end.secondaryPath || ''}`
 }
 
-// sing-box native 后端复用顶层连接字段作为 gRPC baseUrl(secondaryPath 留空)。
-export const getSingboxUrlFromBackend = (
-  end: Pick<Backend, 'type' | 'protocol' | 'host' | 'port'>,
-) => {
-  if (end.type !== 'singbox' || !end.host) return ''
-  return `${end.protocol}://${end.host}:${end.port}`
-}
-
-export const getSingboxSecret = (end: Pick<Backend, 'type' | 'password'>) =>
-  end.type === 'singbox' ? end.password || '' : ''
+export const getBackendProbeUrl = (end: Omit<Backend, 'uuid'>) => getUrlFromBackend(end)
 
 export const getLabelFromBackend = (end: Omit<Backend, 'uuid'>) => {
-  return end.label || `${end.host}:${end.port}`
+  return end.label || getHostFromBackend(end)
 }
 
 export const getMinCardWidth = (size: PROXY_CARD_SIZE) => {
@@ -93,89 +106,64 @@ export const getMinCardWidth = (size: PROXY_CARD_SIZE) => {
 
 export const PROXIES_PARENT_CLASS = 'proxies-scrollable-parent'
 
-export const scrollIntoCenter = (el: HTMLElement, behavior: ScrollBehavior = 'smooth') => {
-  const scrollableParent = findScrollableParent(el)
+const getProtocolFromQuery = (query: URLSearchParams) => {
+  const protocol = query.get('protocol')
 
-  if (!scrollableParent) return
-
-  const elRect = el.getBoundingClientRect()
-  const parentRect = scrollableParent.getBoundingClientRect()
-
-  if (elRect.top >= parentRect.top && elRect.bottom <= parentRect.bottom) return
-
-  const parentTop = scrollableParent.offsetTop
-  const childTop = el.offsetTop
-
-  const centerOffset =
-    childTop - parentTop - scrollableParent.clientHeight / 2 + el.clientHeight / 2
-
-  scrollableParent.scrollTo({
-    top: centerOffset,
-    behavior,
-  })
-}
-
-export const findScrollableParent = (el: HTMLElement | null): HTMLElement | null => {
-  const parent = el?.parentElement
-
-  if (
-    parent?.classList.contains(PROXIES_PARENT_CLASS) &&
-    parent.scrollHeight > parent.clientHeight
-  ) {
-    return parent
+  if (protocol === 'http' || protocol === 'https') {
+    return protocol
+  }
+  if (query.get('http')) {
+    return 'http'
+  }
+  if (query.get('https')) {
+    return 'https'
   }
 
-  return parent ? findScrollableParent(parent) : null
+  return window.location.protocol.replace(':', '')
 }
 
-export const PROXIES_PAGE = 'proxies-scrollable-page'
+const getUrlQuery = () => {
+  const query = new URLSearchParams(window.location.search)
 
-export const scrollToGroup = (groupName: string) => {
-  const el = document.querySelector(`[data-group-name="${groupName}"]`) as HTMLElement | null
-
-  if (!el) return
-  el.classList.remove('highlight-flash')
-  el.classList.add('highlight-flash')
-  el.addEventListener('animationend', () => el.classList.remove('highlight-flash'), { once: true })
-
-  const scrollableParent = document.getElementById(PROXIES_PAGE)
-
-  if (!scrollableParent) return
-
-  const parentRect = scrollableParent.getBoundingClientRect()
-  const elRect = el.getBoundingClientRect()
-  const offset = elRect.top - parentRect.top + scrollableParent.scrollTop
-  const centerOffset = offset - scrollableParent.clientHeight / 2 + el.clientHeight / 2
-
-  scrollableParent.scrollTo({
-    top: centerOffset,
-    behavior: 'smooth',
-  })
-}
-
-export const getBackendFromUrl = () => {
-  const query = new URLSearchParams(
-    window.location.search || location.hash.match(/\?.*$/)?.[0]?.replace('?', ''),
+  new URLSearchParams(location.hash.match(/\?.*$/)?.[0]).forEach((value, key) =>
+    query.set(key, value),
   )
 
-  if (query.has('hostname')) {
-    return {
-      // 后端类型:'singbox' 走 sing-box native gRPC,其余(含缺省)按 'clash' 处理。
-      type: (query.get('type') === 'singbox' ? 'singbox' : 'clash') as BackendType,
-      protocol: query.get('http')
-        ? 'http'
-        : query.get('https')
-          ? 'https'
-          : window.location.protocol.replace(':', ''),
-      secondaryPath: query.get('secondaryPath') || '',
-      host: query.get('hostname') as string,
-      port: query.get('port') as string,
-      password: query.get('secret') || '',
-      label: query.get('label') || '',
-      disableUpgradeCore:
-        query.get('disableUpgradeCore') === '1' || query.get('disableUpgradeCore') === 'core',
-      disableTunMode: query.get('disableTunMode') === '1' || query.get('disableTunMode') === 'tun',
-    }
+  return query
+}
+
+const getBackendFromQuery = (
+  query: URLSearchParams,
+  host: string,
+  port: string,
+): Omit<Backend, 'uuid'> => ({
+  type: (query.get('type') === 'dae' ? 'dae' : 'clash') as BackendType,
+  protocol: getProtocolFromQuery(query),
+  secondaryPath: query.get('secondaryPath') || '',
+  host,
+  port,
+  password: query.get('secret') || '',
+  label: query.get('label') || '',
+  disableUpgradeCore:
+    query.get('disableUpgradeCore') === '1' || query.get('disableUpgradeCore') === 'core',
+  disableTunMode: query.get('disableTunMode') === '1' || query.get('disableTunMode') === 'tun',
+})
+
+export const getBackendFromUrl = () => {
+  const query = getUrlQuery()
+
+  if (!query.has('hostname')) return null
+
+  return getBackendFromQuery(query, query.get('hostname') as string, query.get('port') as string)
+}
+
+export const getOriginBackend = () => {
+  const { protocol, hostname, port } = window.location
+
+  if (protocol !== 'http:' && protocol !== 'https:') return null
+
+  return {
+    ...getBackendFromQuery(getUrlQuery(), hostname, port || (protocol === 'https:' ? '443' : '80')),
+    protocol: protocol.slice(0, -1),
   }
-  return null
 }

@@ -20,20 +20,14 @@
         </div>
         <div class="join">
           <ThemeSelector
-            class="w-38!"
+            class="join-item w-38!"
             v-model:value="defaultTheme"
           />
           <button
-            type="button"
             class="btn btn-sm join-item"
-            :aria-label="$t('customTheme')"
-            :title="$t('customTheme')"
             @click="customThemeModal = !customThemeModal"
           >
-            <PlusIcon
-              class="h-4 w-4"
-              aria-hidden="true"
-            />
+            <PlusIcon class="h-4 w-4" />
           </button>
         </div>
         <CustomTheme v-model:value="customThemeModal" />
@@ -52,33 +46,32 @@
         <div class="setting-item-label">
           {{ $t('fonts') }}
         </div>
-        <select
+        <SelectInput
           class="select select-sm w-48"
           v-model="font"
-        >
-          <option
-            v-for="opt in fontOptions"
-            :key="opt"
-            :value="opt"
-          >
-            {{ opt }}
-          </option>
-        </select>
+          :options="fontOptions.map((value) => ({ value, label: value }))"
+        />
       </SettingItem>
       <SettingItem :setting-key="k.emoji">
         <div class="setting-item-label">Emoji</div>
-        <select
+        <SelectInput
           class="select select-sm w-48"
           v-model="emoji"
+          :options="Object.values(EMOJIS).map((value) => ({ value, label: value }))"
+        />
+      </SettingItem>
+      <SettingItem :setting-key="k.customCSS">
+        <div class="setting-item-label">
+          {{ $t('customCSS') }}
+        </div>
+        <button
+          class="btn btn-sm"
+          :class="customCSS && 'btn-primary'"
+          @click="customCSSModal = !customCSSModal"
         >
-          <option
-            v-for="opt in Object.values(EMOJIS)"
-            :key="opt"
-            :value="opt"
-          >
-            {{ opt }}
-          </option>
-        </select>
+          <PencilSquareIcon class="h-4 w-4" />
+        </button>
+        <CustomCSS v-model:value="customCSSModal" />
       </SettingItem>
     </div>
   </template>
@@ -86,23 +79,26 @@
 
 <script setup lang="ts">
 import SettingItem from '@/components/settings/SettingItem.vue'
-import { useIsSettingVisible } from '@/composables/settings'
-import { GENERAL_ITEM_KEYS } from '@/config/settingsItems'
+import SelectInput from '@/components/common/SelectInput.vue'
+import { useIsSettingVisible } from '@/composables/use-setting-visibility'
+import { GENERAL_ITEM_KEYS } from '@/config/settings-items'
 import { EMOJIS, FONTS } from '@/constant'
-import { autoTheme, darkTheme, defaultTheme, emoji, font } from '@/store/settings'
-import { PlusIcon } from '@heroicons/vue/24/outline'
+import { autoTheme, customCSS, darkTheme, defaultTheme, emoji, font } from '@/store/settings'
+import { PencilSquareIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import { computed, ref } from 'vue'
 import BackgroundSettings from './BackgroundSettings.vue'
+import CustomCSS from './CustomCSS.vue'
 import CustomTheme from './CustomTheme.vue'
 import ThemeSelector from './ThemeSelector.vue'
 
 const customThemeModal = ref(false)
+const customCSSModal = ref(false)
 
 const k = GENERAL_ITEM_KEYS
 const isVisibleFonts = useIsSettingVisible(k.fonts)
 const isVisibleEmoji = useIsSettingVisible(k.emoji)
+const isVisibleCustomCSS = useIsSettingVisible(k.customCSS)
 const isVisibleCustomBackgroundURL = useIsSettingVisible(k.customBackgroundURL)
-const isVisibleBlurIntensity = useIsSettingVisible(k.blurIntensity)
 const isVisibleDefaultTheme = useIsSettingVisible(k.defaultTheme)
 const isVisibleDarkTheme = useIsSettingVisible(k.darkTheme)
 const isVisibleAutoSwitchTheme = useIsSettingVisible(k.autoSwitchTheme)
@@ -113,9 +109,9 @@ const hasVisibleStyleItems = computed(() => {
     isVisibleAutoSwitchTheme.value ||
     (autoTheme.value && isVisibleDarkTheme.value) ||
     isVisibleCustomBackgroundURL.value ||
-    isVisibleBlurIntensity.value ||
     isVisibleFonts.value ||
-    isVisibleEmoji.value
+    isVisibleEmoji.value ||
+    isVisibleCustomCSS.value
   )
 })
 

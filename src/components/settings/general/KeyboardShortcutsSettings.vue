@@ -25,10 +25,7 @@
           @keydown="captureShortcut($event, item.action)"
         />
         <button
-          type="button"
           class="btn btn-ghost btn-sm"
-          :aria-label="$t('resetShortcut', { name: getShortcutLabel(item) })"
-          :title="$t('resetShortcut', { name: getShortcutLabel(item) })"
           @click="resetShortcut(item.action)"
         >
           {{ $t('reset') }}
@@ -42,7 +39,6 @@
       </div>
       <div class="flex justify-end">
         <button
-          type="button"
           class="btn btn-sm"
           @click="resetAllShortcuts"
         >
@@ -60,21 +56,16 @@
       {{ $t('keyboardShortcuts') }}
     </div>
     <button
-      type="button"
       class="btn btn-sm"
-      :aria-label="$t('editKeyboardShortcuts')"
-      :title="$t('editKeyboardShortcuts')"
       @click="dialogVisible = true"
     >
-      <PencilSquareIcon
-        class="h-4 w-4"
-        aria-hidden="true"
-      />
+      <PencilSquareIcon class="h-4 w-4" />
     </button>
   </SettingItem>
 </template>
 
 <script setup lang="ts">
+import { useKeyboardShortcuts } from '@/composables/use-keyboard'
 import {
   getDefaultShortcutKey,
   KEYBOARD_SHORTCUT_ACTION,
@@ -82,10 +73,9 @@ import {
   PAGE_SHORTCUT_ACTION_INDEX_MAP,
   PAGE_SHORTCUT_ACTIONS,
   serializeShortcutEvent,
-  useKeyboardShortcuts,
-} from '@/composables/keyboard'
+} from '@/helper/keyboard'
 import SettingItem from '@/components/settings/SettingItem.vue'
-import { GENERAL_ITEM_KEYS } from '@/config/settingsItems'
+import { GENERAL_ITEM_KEYS } from '@/config/settings-items'
 import { renderRoutes } from '@/helper'
 import { isMiddleScreen } from '@/helper/utils'
 import { keyboardShortcuts } from '@/store/settings'
@@ -123,12 +113,6 @@ const shortcuts = computed(() => {
       defaultKey: getDefaultShortcutKey(KEYBOARD_SHORTCUT_ACTION.BACKEND_NEXT),
       key: getShortcutKey(KEYBOARD_SHORTCUT_ACTION.BACKEND_NEXT),
       label: KEYBOARD_SHORTCUTS[KEYBOARD_SHORTCUT_ACTION.BACKEND_NEXT].label,
-    },
-    {
-      action: KEYBOARD_SHORTCUT_ACTION.BACKEND_OPEN_SETTINGS,
-      defaultKey: getDefaultShortcutKey(KEYBOARD_SHORTCUT_ACTION.BACKEND_OPEN_SETTINGS),
-      key: getShortcutKey(KEYBOARD_SHORTCUT_ACTION.BACKEND_OPEN_SETTINGS),
-      label: KEYBOARD_SHORTCUTS[KEYBOARD_SHORTCUT_ACTION.BACKEND_OPEN_SETTINGS].label,
     },
     ...PAGE_SHORTCUT_ACTIONS.filter(
       (action) => !!renderRoutes.value[PAGE_SHORTCUT_ACTION_INDEX_MAP[action]!],

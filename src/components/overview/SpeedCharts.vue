@@ -1,22 +1,23 @@
 <template>
-  <BasicCharts
-    ref="chartRef"
+  <TimeSeriesChart
+    :title="$t('traffic')"
     :data="chartsData"
     :label-formatter="labelFormatter"
-    :tool-tip-formatter="tooltipFormatter"
-    :min="60 * 1000"
+    :tooltip-formatter="tooltipFormatter"
+    :y-axis-floor="60 * 1000"
+    :window-seconds="timeSaved"
   />
 </template>
 
 <script setup lang="ts">
-import { getToolTipForParams } from '@/helper'
+import { downloadSpeedHistory, timeSaved, uploadSpeedHistory } from '@/assembly/overview'
+import TimeSeriesChart from '@/components/charts/TimeSeriesChart.vue'
+import { formatHistoryTooltipParam } from '@/components/charts/chart-tooltip'
+import type { ChartTooltipParam } from '@/components/charts/chart-types'
 import { prettyBytesHelper } from '@/helper/utils'
-import { downloadSpeedHistory, uploadSpeedHistory } from '@/store/overview'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BasicCharts from './BasicCharts.vue'
 
-const chartRef = ref()
 const { t } = useI18n()
 const chartsData = computed(() => {
   return [
@@ -37,14 +38,9 @@ const labelFormatter = (value: number) => {
     binary: false,
   })}/s`
 }
-const tooltipFormatter = (value: ToolTipParams[]) => {
+const tooltipFormatter = (value: ChartTooltipParam[]) => {
   return value
-    .map((item) => {
-      return getToolTipForParams(item, {
-        binary: false,
-        suffix: '/s',
-      })
-    })
+    .map((item) => formatHistoryTooltipParam(item, { binary: false, suffix: '/s' }))
     .join('')
 }
 </script>

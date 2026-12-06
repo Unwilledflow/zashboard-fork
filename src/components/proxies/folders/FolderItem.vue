@@ -1,24 +1,22 @@
 <template>
   <button
-    type="button"
-    class="proxy-folder-pill group"
+    class="group flex items-center gap-2 rounded-lg p-2 py-1 text-sm transition-colors"
     :class="[
       orientation === 'horizontal' ? 'shrink-0' : 'w-full text-left',
-      isActive ? 'is-active' : '',
+      isActive ? 'bg-primary/15 text-primary' : 'hover:bg-base-200',
     ]"
-    :aria-label="accessibleLabel"
     @click="$emit('activate')"
   >
     <component
       v-if="iconComponent"
       :is="iconComponent"
-      class="proxy-folder-pill__icon"
-      aria-hidden="true"
+      class="h-4 w-4 shrink-0"
     />
-    <span class="proxy-folder-pill__label">{{ label }}</span>
+    <span class="truncate">{{ label }}</span>
     <span
       v-if="count !== undefined"
-      class="proxy-folder-pill__count"
+      class="ml-auto shrink-0 text-xs tabular-nums"
+      :class="[isActive ? 'text-primary' : 'text-base-content/60']"
     >
       {{ count }}
     </span>
@@ -46,8 +44,4 @@ const iconComponent = computed(() => {
   if (props.icon === 'folder') return props.isActive ? FolderOpenIcon : FolderIcon
   return null
 })
-
-const accessibleLabel = computed(() =>
-  props.count === undefined ? props.label : `${props.label} ${props.count}`,
-)
 </script>

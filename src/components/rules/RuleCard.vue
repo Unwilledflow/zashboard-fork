@@ -1,11 +1,11 @@
 <template>
-  <div :class="{ 'opacity-50': isDisabled, 'scroller-item': 1 }">
+  <div :class="{ 'opacity-50': isDisabled }">
     <div
       class="transparent-collapse collapse rounded-none!"
       :class="isExpanded ? 'collapse-open' : 'collapse-close'"
     >
       <div
-        class="collapse-title hover:bg-base-200/40 flex min-h-0 flex-col gap-3 overflow-hidden px-3 py-2 text-sm transition-colors"
+        class="collapse-title hover:bg-base-200/40 flex min-h-0 flex-col gap-1.5 overflow-hidden px-3 py-2.5 text-sm transition-colors"
         :class="{
           'cursor-pointer': isSelectable,
         }"
@@ -57,7 +57,7 @@
           <InformationCircleIcon
             v-if="rule.extra"
             class="-mt-[2px] ml-1 inline-block h-4 w-4 opacity-60"
-            @mouseenter="showRuleHitInfoTip"
+            @mouseenter="showRuleHitTip($event, rule)"
             @click.stop
           />
         </div>
@@ -65,7 +65,7 @@
           <input
             v-if="rule.uuid || rule.extra"
             type="checkbox"
-            class="toggle toggle-sm"
+            class="toggle"
             :checked="!isDisabled"
             @change="toggleRuleDisabledHandler"
             @click.stop
@@ -88,7 +88,7 @@
         @transitionend="handlerExpandTransitionEnd"
       >
         <template v-if="showExpandedContent">
-          <div class="border-base-content/3 border-b"></div>
+          <div class="border-base-border border-b"></div>
           <ProxyGroup
             :name="selected"
             :force-open="true"
@@ -101,35 +101,29 @@
 </template>
 
 <script setup lang="ts">
-import { disconnectByIdAPI } from '@/assembly/connections'
-import { useBounceOnVisible } from '@/composables/bouncein'
-import { getConnectionRulePayload } from '@/helper'
-import { useTooltip } from '@/helper/tooltip'
-import { activeConnections } from '@/store/connections'
+import { rulesFilter } from '@/store/rules'
+import { useBounceOnVisible } from '@/composables/use-bounce-on-visible'
+import { useRuleHitTooltip } from '@/composables/use-rule-hit-tooltip'
+import {
+  getRuleSize,
+  isRuleDisabled,
+  isUpdateableRuleSet as checkUpdateableRuleSet,
+  toggleRuleDisabledWithSideEffects,
+} from '@/helper/rules'
+import { notifyRequestError } from '@/helper/request-error'
+import { useTooltip } from '@/composables/use-tooltip'
 import { proxyGroupList } from '@/assembly/proxies'
-import {
-  fetchRules,
-  ruleProviderList,
-  rulesFilter,
-  toggleRuleDisabledAPI,
-  toggleRuleDisabledSingBoxAPI,
-  updateRuleProviderAPI,
-} from '@/assembly/rules'
-import {
-  disconnectOnRuleDisable,
-  displayLatencyInRule,
-  displayNowNodeInRule,
-} from '@/store/settings'
+import { fetchRules, updateRuleProvider } from '@/assembly/rules'
+import { displayLatencyInRule, displayNowNodeInRule } from '@/store/settings'
 import type { Rule } from '@/types'
 import {
   ArrowPathIcon,
   InformationCircleIcon,
   QuestionMarkCircleIcon,
 } from '@heroicons/vue/24/outline'
-import dayjs from 'dayjs'
 import { twMerge } from 'tailwind-merge'
 import type { Ref } from 'vue'
-import { computed, createApp, defineComponent, h, inject, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HighlightText from '../common/HighlightText.vue'
 import ProxyChainPath from '../common/ProxyChainPath.vue'
@@ -163,48 +157,28 @@ const handlerExpandTransitionEnd = () => {
 
 const { t } = useI18n()
 const { showTip } = useTooltip()
+const { showRuleHitTip } = useRuleHitTooltip()
 
-const size = computed(() => {
-  if (props.rule.type === 'RuleSet') {
-    return ruleProviderList.value.find((provider) => provider.name === props.rule.payload)
-      ?.ruleCount
-  }
-
-  return props.rule.size
-})
+const size = computed(() => getRuleSize(props.rule))
 
 const isUpdating = ref(false)
 const isTogglingDisabled = ref(false)
-const isDisabled = computed(() => {
-  const rule = props.rule
+const isDisabled = computed(() => isRuleDisabled(props.rule))
 
-  if (rule.extra) {
-    return rule.extra.disabled
-  }
-
-  return rule.disabled
-})
-
-const isUpdateableRuleSet = computed(() => {
-  if (props.rule.type !== 'RuleSet') {
-    return false
-  }
-
-  const provider = ruleProviderList.value.find((provider) => provider.name === props.rule.payload)
-
-  if (!provider) {
-    return false
-  }
-  return provider.vehicleType !== 'Inline'
-})
+const isUpdateableRuleSet = computed(() => checkUpdateableRuleSet(props.rule))
 
 const updateRuleProviderClickHandler = async () => {
   if (isUpdating.value) return
 
   isUpdating.value = true
-  await updateRuleProviderAPI(props.rule.payload)
-  await fetchRules()
-  isUpdating.value = false
+  try {
+    await updateRuleProvider(props.rule.payload)
+    await fetchRules()
+  } catch (e) {
+    notifyRequestError(e)
+  } finally {
+    isUpdating.value = false
+  }
 }
 
 const toggleRuleDisabledHandler = async () => {
@@ -212,28 +186,9 @@ const toggleRuleDisabledHandler = async () => {
 
   try {
     isTogglingDisabled.value = true
-    const willBeDisabled = !isDisabled.value
-
-    if (props.rule.uuid) {
-      await toggleRuleDisabledSingBoxAPI(props.rule.uuid)
-    } else {
-      await toggleRuleDisabledAPI({ [props.rule.index]: willBeDisabled })
-    }
-
-    if (willBeDisabled && disconnectOnRuleDisable.value) {
-      const matchingConnections = activeConnections.value.filter((conn) => {
-        const ruleTypeMatches = conn.rule === props.rule.type
-        const rulePayloadMatches = getConnectionRulePayload(conn) === (props.rule.payload || '')
-
-        return ruleTypeMatches && rulePayloadMatches
-      })
-
-      if (matchingConnections.length > 0) {
-        matchingConnections.forEach((conn) => disconnectByIdAPI(conn.id))
-      }
-    }
-
-    await fetchRules()
+    await toggleRuleDisabledWithSideEffects(props.rule)
+  } catch (e) {
+    notifyRequestError(e)
   } finally {
     isTogglingDisabled.value = false
   }
@@ -241,44 +196,6 @@ const toggleRuleDisabledHandler = async () => {
 
 const showMMDBSizeTip = (e: Event) => {
   showTip(e, t('mmdbSizeTip'))
-}
-
-const ruleHitCount = computed(() => t('ruleHitCount', { count: props.rule.extra?.hitCount }))
-const ruleLastHit = computed(() =>
-  t('ruleLastHit', { time: dayjs(props.rule.extra?.hitAt).format('YYYY-MM-DD HH:mm:ss') }),
-)
-const ruleMissCount = computed(() => t('ruleMissCount', { count: props.rule.extra?.missCount }))
-const ruleLastMiss = computed(() =>
-  t('ruleLastMiss', { time: dayjs(props.rule.extra?.missAt).format('YYYY-MM-DD HH:mm:ss') }),
-)
-
-const showRuleHitInfoTip = (e: Event) => {
-  if (!props.rule.extra) return
-
-  const PopContent = defineComponent({
-    setup() {
-      return () =>
-        h('div', { class: 'flex flex-col gap-2 text-sm' }, [
-          h('div', { class: 'flex flex-col gap-1' }, [
-            h('div', ruleHitCount.value),
-            h('div', ruleLastHit.value),
-          ]),
-          h('div', { class: 'flex flex-col gap-1' }, [
-            h('div', ruleMissCount.value),
-            h('div', ruleLastMiss.value),
-          ]),
-        ])
-    },
-  })
-  const mountEl = document.createElement('div')
-  const app = createApp(PopContent)
-
-  app.mount(mountEl)
-
-  showTip(e, mountEl, {
-    delay: [500, 0],
-    trigger: 'mouseenter',
-  })
 }
 
 const clickHandler = () => {

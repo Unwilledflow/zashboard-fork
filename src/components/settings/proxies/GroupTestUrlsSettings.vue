@@ -6,31 +6,16 @@
     <div class="setting-item-label">
       {{ $t('groupTestUrls') }}
       <template v-if="groupTestUrls.length"> ({{ groupTestUrls.length }}) </template>
-      <button
-        type="button"
-        class="btn btn-ghost btn-xs btn-circle h-6 min-h-6 w-6"
-        :aria-label="$t('groupTestUrlsTip')"
-        :title="$t('groupTestUrlsTip')"
+      <QuestionMarkCircleIcon
+        class="h-4 w-4"
         @mouseenter="groupTestUrlsTip"
-        @focus="groupTestUrlsTip"
-      >
-        <QuestionMarkCircleIcon
-          class="h-4 w-4"
-          aria-hidden="true"
-        />
-      </button>
+      />
     </div>
     <button
-      type="button"
       class="btn btn-sm"
-      :aria-label="$t('editGroupTestUrls')"
-      :title="$t('editGroupTestUrls')"
       @click="dialogVisible = true"
     >
-      <PencilSquareIcon
-        class="h-4 w-4"
-        aria-hidden="true"
-      />
+      <PencilSquareIcon class="h-4 w-4" />
     </button>
   </SettingItem>
 
@@ -44,42 +29,33 @@
           <div
             v-for="groupTestUrl in groupTestUrls"
             :key="groupTestUrl.uuid"
-            class="flex items-center gap-2"
+            class="flex items-center gap-2 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]"
           >
             <TextInput
-              class="w-32"
+              class="w-32 max-sm:col-span-2 max-sm:w-full"
               v-model="groupTestUrl.name"
               :clearable="true"
               :placeholder="$t('groupName')"
             />
-            <ArrowRightCircleIcon
-              class="h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
+            <ArrowRightCircleIcon class="h-4 w-4 shrink-0 max-sm:hidden" />
             <TextInput
-              class="max-w-96 flex-1"
+              class="max-w-96 flex-1 max-sm:w-full"
               v-model="groupTestUrl.url"
               :clearable="true"
               :placeholder="$t('speedtestUrl')"
             />
             <button
-              type="button"
-              class="btn btn-sm btn-circle touch-target"
-              :aria-label="$t('deleteGroupTestUrl')"
-              :title="$t('deleteGroupTestUrl')"
+              class="btn btn-sm btn-circle"
               @click="removeGroupTestUrl(groupTestUrl.uuid)"
             >
-              <TrashIcon
-                class="h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
+              <TrashIcon class="h-4 w-4 shrink-0" />
             </button>
           </div>
         </template>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]">
         <TextInput
-          class="w-32"
+          class="w-32 max-sm:col-span-2 max-sm:w-full"
           v-model="newGroupTestUrl.name"
           :placeholder="$t('groupName')"
           :menus="
@@ -87,28 +63,19 @@
           "
           @keydown.enter="() => addGroupTestUrl()"
         />
-        <ArrowRightCircleIcon
-          class="h-4 w-4 shrink-0"
-          aria-hidden="true"
-        />
+        <ArrowRightCircleIcon class="h-4 w-4 shrink-0 max-sm:hidden" />
         <TextInput
-          class="max-w-96 flex-1"
+          class="max-w-96 flex-1 max-sm:w-full"
           v-model="newGroupTestUrl.url"
           :clearable="true"
           :placeholder="$t('speedtestUrl')"
           @keydown.enter="() => addGroupTestUrl()"
         />
         <button
-          type="button"
-          class="btn btn-sm btn-circle touch-target"
-          :aria-label="$t('addGroupTestUrl')"
-          :title="$t('addGroupTestUrl')"
+          class="btn btn-sm btn-circle"
           @click="() => addGroupTestUrl()"
         >
-          <PlusIcon
-            class="h-4 w-4 shrink-0"
-            aria-hidden="true"
-          />
+          <PlusIcon class="h-4 w-4 shrink-0" />
         </button>
       </div>
     </div>
@@ -117,8 +84,8 @@
 
 <script setup lang="ts">
 import SettingItem from '@/components/settings/SettingItem.vue'
-import { PROXIES_ITEM_KEYS } from '@/config/settingsItems'
-import { useTooltip } from '@/helper/tooltip'
+import { PROXIES_ITEM_KEYS } from '@/config/settings-items'
+import { useTooltip } from '@/composables/use-tooltip'
 import { proxyGroupList } from '@/assembly/proxies'
 import { groupTestUrls, independentLatencyTest } from '@/store/settings'
 import {

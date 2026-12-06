@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-base-200 home-page flex size-full"
+    class="home-page bg-base-200 flex size-full"
     :class="sidebarLayoutCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'"
   >
     <div
@@ -17,21 +17,15 @@
       <div
         class="relative flex-1 overflow-hidden"
         ref="swiperRef"
-        style="touch-action: pan-y"
       >
         <div
-          class="smooth-scroll-container absolute inset-0 flex h-full w-full flex-col overflow-x-hidden overflow-y-auto"
+          ref="pageRef"
+          class="absolute flex h-full w-full flex-col overflow-y-auto"
         >
           <Transition
-            :name="(route.meta.transition as string) || 'fade'"
-            v-if="isMiddleScreen"
-          >
-            <Component :is="Component" />
-          </Transition>
-          <Transition
-            v-else
-            name="page"
-            mode="out-in"
+            :name="pageTransitionName"
+            :mode="pageTransitionMode"
+            @before-leave="onPageBeforeLeave"
           >
             <Component :is="Component" />
           </Transition>
@@ -39,105 +33,78 @@
 
         <template v-if="isMiddleScreen">
           <nav
-            class="dock-shell transition-opacity duration-200 ease-out"
-            :class="dockHidden && 'pointer-events-none opacity-0'"
-            :aria-label="$t('mainNavigation')"
-            :aria-hidden="dockHidden ? 'true' : undefined"
-            :inert="dockHidden ? true : undefined"
+            class="tab-bar absolute right-3 left-3 z-30"
+            :style="{
+              bottom: 'calc(var(--spacing) * 2 + env(safe-area-inset-bottom))',
+              '--tab-count': renderRoutes.length,
+              '--tab-index': Math.max(renderRoutes.indexOf(route.name as ROUTE_NAME), 0),
+            }"
             ref="dockRef"
           >
-            <div class="dock dock-xs h-[52px]">
-              <button
-                v-for="r in renderRoutes"
-                :key="r"
-                type="button"
-                @click="navigateDockRoute(r)"
-                class="dock-button h-[52px] flex-col items-center justify-center pt-1.5"
-                :class="r === route.name && 'dock-active'"
-                :aria-label="$t(r)"
-                :aria-current="r === route.name ? 'page' : undefined"
-              >
-                <component
-                  :is="ROUTE_ICON_MAP[r]"
-                  class="dock-icon h-5 w-5 flex-shrink-0"
-                  aria-hidden="true"
-                  focusable="false"
-                />
-                <span class="dock-label">
-                  {{ $t(r) }}
-                </span>
-              </button>
-            </div>
+            <span
+              v-if="renderRoutes.includes(route.name as ROUTE_NAME)"
+              class="tab-bar-indicator"
+            />
+            <button
+              v-for="r in renderRoutes"
+              :key="r"
+              @click="router.push({ name: r, replace: true })"
+              class="tab-bar-item"
+              :aria-current="r === route.name ? 'page' : undefined"
+            >
+              <component
+                :is="ROUTE_ICON_MAP[r]"
+                class="tab-bar-icon"
+              />
+              <span class="tab-bar-label">
+                {{ $t(r) }}
+              </span>
+            </button>
           </nav>
+          <div
+            class="fixed bottom-0 z-10 w-full"
+            style="
+              background: linear-gradient(
+                to top,
+                rgba(0, 0, 0, 0.18) 0%,
+                rgba(0, 0, 0, 0.1) 30%,
+                rgba(0, 0, 0, 0.04) 60%,
+                rgba(0, 0, 0, 0.01) 85%,
+                rgba(0, 0, 0, 0) 100%
+              );
+              height: env(safe-area-inset-bottom);
+            "
+          ></div>
         </template>
       </div>
     </RouterView>
-
-    <DialogWrapper v-model="autoSwitchBackendDialog">
-      <div class="mb-2">
-        {{ $t('currentBackendUnavailable') }}
-      </div>
-      <div class="flex justify-end gap-2">
-        <button
-          class="btn btn-sm"
-          @click="autoSwitchBackendDialog = false"
-        >
-          {{ $t('cancel') }}
-        </button>
-        <button
-          class="btn btn-primary btn-sm"
-          @click="autoSwitchBackend"
-          :disabled="isAutoSwitchingBackend"
-        >
-          <span
-            v-if="isAutoSwitchingBackend"
-            class="loading loading-spinner loading-xs"
-          ></span>
-          {{ isAutoSwitchingBackend ? $t('checking') : $t('confirm') }}
-        </button>
-      </div>
-    </DialogWrapper>
   </div>
 </template>
 
 <script setup lang="ts">
-import { isBackendAvailable } from '@/assembly/backend'
-import DialogWrapper from '@/components/common/DialogWrapper.vue'
+import { isBackendAvailable } from '@/assembly/probe'
+import { startBackendSession } from '@/assembly/session'
 import SideBar from '@/components/sidebar/SideBar.vue'
-import { MOBILE_DOCK_RESERVED_BOTTOM, dockTop } from '@/composables/paddingViews'
-import { disableProxiesPageScroll } from '@/composables/proxies'
+import { dockTop } from '@/helper/padding-views'
 import { checkUIUpdate } from '@/assembly/version'
-import { useSwipeRouter } from '@/composables/swipe'
-import { PROXY_TAB_TYPE, ROUTE_ICON_MAP, ROUTE_NAME, RULE_TAB_TYPE } from '@/constant'
+import { pageTransitionMode, pageTransitionName } from '@/helper/page-transition'
+import { useSwipeRouter } from '@/composables/use-swipe-router'
+import { ROUTE_ICON_MAP, ROUTE_NAME } from '@/constant'
 import { renderRoutes } from '@/helper'
-import { showNotification } from '@/helper/notification'
-import { getLabelFromBackend, isMiddleScreen } from '@/helper/utils'
-import { fetchConfigs } from '@/assembly/config'
-import { initConnections } from '@/store/connections'
-import { initLogs } from '@/store/logs'
-import { initSatistic } from '@/store/overview'
-import { fetchProxies, resetProxies } from '@/assembly/proxies'
-import { proxiesTabShow } from '@/assembly/proxies'
-import { fetchRules, rulesTabShow } from '@/assembly/rules'
+import { isMiddleScreen } from '@/helper/utils'
+import { fetchProxies } from '@/assembly/proxies'
 import { isSidebarCollapsed } from '@/store/settings'
-import { activeBackend, activeUuid, backendList } from '@/store/setup'
-import type { Backend } from '@/types'
+import { activeBackend, activeUuid } from '@/store/setup'
 import { useDocumentVisibility, useElementBounding } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 const router = useRouter()
-const { swiperRef } = useSwipeRouter()
+const { swiperRef, pageRef, onPageBeforeLeave } = useSwipeRouter()
 const sidebarLayoutCollapsed = ref(isSidebarCollapsed.value)
-
-const navigateDockRoute = (name: ROUTE_NAME) => {
-  if (router.currentRoute.value.name === name) return
-  void router.push({ name, replace: true })
-}
 
 const dockRef = ref<HTMLDivElement>()
 const { top: dockRefTop } = useElementBounding(dockRef)
-const dockHidden = computed(() => disableProxiesPageScroll.value)
 
 const syncSidebarLayoutState = () => {
   sidebarLayoutCollapsed.value = isSidebarCollapsed.value
@@ -162,122 +129,22 @@ watch(
 watch(
   dockRefTop,
   () => {
-    const measuredDockTop = window.innerHeight - dockRefTop.value
-    if (
-      !Number.isFinite(measuredDockTop) ||
-      measuredDockTop <= 0 ||
-      measuredDockTop >= window.innerHeight
-    ) {
-      dockTop.value = MOBILE_DOCK_RESERVED_BOTTOM
-      return
-    }
-
-    dockTop.value = Math.max(MOBILE_DOCK_RESERVED_BOTTOM, measuredDockTop)
+    dockTop.value = window.innerHeight - dockRefTop.value
   },
   { immediate: true },
 )
-
-watch(
-  activeUuid,
-  async () => {
-    await resetProxies()
-    if (!activeUuid.value) return
-    rulesTabShow.value = RULE_TAB_TYPE.RULES
-    proxiesTabShow.value = PROXY_TAB_TYPE.PROXIES
-    fetchConfigs()
-    fetchProxies()
-    fetchRules()
-    initConnections()
-    initLogs()
-    initSatistic()
-  },
-  {
-    immediate: true,
-  },
-)
-
-const autoSwitchBackendDialog = ref(false)
-const isAutoSwitchingBackend = ref(false)
-const BACKEND_CHECK_TIMEOUT = 10000
-let backendAvailabilityCheckSeq = 0
-
-const checkBackendWithTimeout = async (backend: Backend, timeoutMs = BACKEND_CHECK_TIMEOUT) => {
-  const isAvailable = await isBackendAvailable(backend, timeoutMs)
-  if (!isAvailable) {
-    throw new Error('Backend unavailable')
-  }
-
-  return backend
-}
-
-const autoSwitchBackend = async () => {
-  if (isAutoSwitchingBackend.value) return
-
-  const unavailableBackendUuid = activeUuid.value
-  const otherEnds = backendList.value.filter((end) => end.uuid !== activeUuid.value)
-
-  isAutoSwitchingBackend.value = true
-
-  try {
-    const available = await Promise.any(otherEnds.map((end) => checkBackendWithTimeout(end))).catch(
-      () => null,
-    )
-
-    if (unavailableBackendUuid !== activeUuid.value) return
-
-    autoSwitchBackendDialog.value = false
-
-    if (!available) {
-      showNotification({
-        content: 'backendSwitchFailed',
-        type: 'alert-error',
-      })
-      return
-    }
-
-    activeUuid.value = available.uuid
-    showNotification({
-      content: 'backendSwitchTo',
-      params: {
-        backend: getLabelFromBackend(available),
-      },
-      type: 'alert-success',
-    })
-  } finally {
-    isAutoSwitchingBackend.value = false
-  }
-}
 
 const documentVisible = useDocumentVisibility()
 
 watch(
   documentVisible,
   async () => {
-    const checkSeq = ++backendAvailabilityCheckSeq
-    if (
-      !activeBackend.value ||
-      backendList.value.length < 2 ||
-      documentVisible.value !== 'visible'
-    ) {
-      return
-    }
-    try {
-      const activeBackendUuid = activeBackend.value.uuid
-      const isAvailable = await isBackendAvailable(activeBackend.value)
+    if (!activeBackend.value || documentVisible.value !== 'visible') return
 
-      if (checkSeq !== backendAvailabilityCheckSeq || activeBackendUuid !== activeUuid.value) {
-        return
-      }
+    const uuid = activeBackend.value.uuid
 
-      if (!isAvailable) {
-        autoSwitchBackendDialog.value = true
-      }
-    } catch {
-      if (checkSeq !== backendAvailabilityCheckSeq) {
-        return
-      }
-      autoSwitchBackendDialog.value = true
-    }
+    if (await isBackendAvailable(activeBackend.value)) return
+    if (uuid === activeUuid.value) startBackendSession()
   },
   {
     immediate: true,
@@ -291,3 +158,163 @@ watch(documentVisible, () => {
 
 checkUIUpdate()
 </script>
+
+<style>
+.tab-bar {
+  display: flex;
+  height: 3.875rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background-color: color-mix(in oklab, var(--color-base-100) 20%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  box-shadow:
+    0 4px 16px color-mix(in srgb, var(--color-base-content) 6%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 35%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 6%, transparent);
+}
+
+.tab-bar-indicator {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc((100% - 0.5rem) / var(--tab-count));
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  transform: translateX(calc(100% * var(--tab-index)));
+  transition: transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
+.tab-bar-item {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  border-radius: 9999px;
+  color: color-mix(in srgb, var(--color-base-content) 75%, transparent);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 0.2s ease,
+    transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.tab-bar-item:active {
+  transform: scale(0.92);
+}
+
+.tab-bar-item[aria-current='page'] {
+  color: var(--color-primary);
+}
+
+.tab-bar-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.tab-bar-icon {
+  width: 1.3rem;
+  height: 1.3rem;
+  flex-shrink: 0;
+}
+
+.tab-bar-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 0.75rem;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-bar-item[aria-current='page'] .tab-bar-label {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-bar-indicator,
+  .tab-bar-item {
+    transition: none;
+  }
+}
+
+.slide-right-enter-active,
+.slide-right-leave-active,
+.slide-left-enter-active,
+.slide-left-leave-active {
+  transition: transform var(--page-transition-duration) var(--page-transition-ease);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.slide-left-enter-from {
+  transform: translateX(calc(100% + var(--swipe-offset, 0px)));
+}
+.slide-left-enter-to {
+  transform: translateX(0);
+}
+.slide-left-leave-from {
+  transform: translateX(var(--swipe-offset, 0px));
+}
+.slide-left-leave-to {
+  transform: translateX(-100%);
+}
+
+.slide-right-enter-from {
+  transform: translateX(calc(-100% + var(--swipe-offset, 0px)));
+}
+.slide-right-enter-to {
+  transform: translateX(0);
+}
+.slide-right-leave-from {
+  transform: translateX(var(--swipe-offset, 0px));
+}
+.slide-right-leave-to {
+  transform: translateX(100%);
+}
+
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.2s ease-in-out;
+  will-change: opacity;
+}
+.page-enter-from,
+.page-leave-to {
+  opacity: 0;
+}
+
+.custom-background :is(.page-enter-active, .page-leave-active) {
+  transition: none;
+  will-change: auto;
+}
+.custom-background :is(.page-enter-from, .page-leave-to) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-right-enter-active,
+  .slide-right-leave-active,
+  .slide-left-enter-active,
+  .slide-left-leave-active,
+  .page-enter-active,
+  .page-leave-active {
+    transition-duration: 0.01ms;
+  }
+}
+</style>

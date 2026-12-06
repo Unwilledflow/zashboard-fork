@@ -1,169 +1,159 @@
-// 组装层 · 版本与升级。
-// fetchVersionAPI 按后端类型选择 Clash /version 或 sing-box gRPC getVersion,
-// 并把结果统一成 { data: { version } } 形状。
-// isSingBoxCore 基于「运行时内核版本字符串」,与 assembly/backend.ts 的 isSingboxBackend
-//(基于配置类型)语义不同:Clash 通道也可能连到 sing-box 兼容核心。
-import { fetchClashVersion, restartCoreAPI, upgradeCoreAPI, upgradeUIAPI } from '@/api/clash'
+import DaeLogo from '@/assets/images/dae.jpg'
+import HonkLogo from '@/assets/images/honk.svg'
+import MetacubexLogo from '@/assets/images/metacubex.jpg'
 import { MIHOMO, MIHOMO_CHANNEL } from '@/constant'
+import { fetchWithLocalCache } from '@/helper/cache'
+import { getRequestErrorMessage } from '@/helper/request-error'
 import { autoUpgradeCore, autoUpgradeDashboard, checkUpgradeCore } from '@/store/settings'
 import { activeBackend } from '@/store/setup'
-import { computed, ref, watch } from 'vue'
-import { isSingboxBackend } from './backend'
+import type { Backend } from '@/types'
+import { computed, nextTick, ref } from 'vue'
+import { can, core, Core, resetCore } from './backend'
+import { fetchCapabilities, resetCapabilities } from './capabilities'
+import { driver } from './driver'
 
 export const version = ref()
 export const isCoreUpdateAvailable = ref(false)
+export const isUIUpdateAvailable = ref(false)
 export const zashboardVersion = ref(__APP_VERSION__)
 
-// sing-box gRPC API version (0 when unknown / non-sing-box). Gates capabilities
-// such as usbip, which requires apiVersion >= 2.
-export const singboxApiVersion = ref(0)
+export type BackendProbe = {
+  uuid: string
+  status: 'probing' | 'connected' | 'failed'
+  latency: number
+  message: string
+}
 
-// sing-box 内核启动时刻(ms epoch);0 表示未知 / 当前后端无此能力。
-// 仅 sing-box native gRPC(GetStartedAt)提供,Clash /version 无运行时长。
-export const startedAt = ref(0)
+export const backendProbe = ref<BackendProbe | undefined>()
 
-export const isSingBoxCore = computed(() => version.value?.includes('sing-box'))
+const detectCore = (versionString: string): Core => {
+  if (/\bhonk\b/i.test(versionString)) return Core.Honk
+  if (activeBackend.value?.type === 'dae') return Core.Dae
+  if (!versionString) return Core.Unknown
+  return Core.Mihomo
+}
 
-export const mihomo = computed<[MIHOMO, string] | undefined>(() => {
-  if (isSingBoxCore.value) return undefined
-  else {
-    const match = /(alpha-smart|alpha|beta|meta)-?(\w+)/.exec(version.value)
-    switch (match?.[1]) {
-      case 'alpha':
-        return [MIHOMO.Alpha, match[2] ?? version.value]
-      case 'alpha-smart':
-        return [MIHOMO.Smart, match[2] ?? version.value]
-      case 'meta':
-        return [MIHOMO.Meta, match[2] ?? version.value]
-      default:
-        return [MIHOMO.Meta, version.value]
-    }
+export const coreBrand = computed(() => {
+  switch (core.value) {
+    case Core.Honk:
+      return { logo: HonkLogo, url: 'https://github.com/Glassyiris/honk' }
+    case Core.Dae:
+      return { logo: DaeLogo, url: 'https://github.com/daeuniverse/dae' }
+    default:
+      return {
+        logo: MetacubexLogo,
+        url: MIHOMO_CHANNEL[mihomo.value?.[0] ?? MIHOMO.Meta].url,
+      }
   }
 })
 
-const fetchSingboxVersion = async () => {
-  const { getSingboxClient } = await import('@/api/singbox/client')
-  const client = getSingboxClient()?.client
-  if (!client) return { data: { version: 'sing-box' } }
-  const v = await client.getVersion({})
-  singboxApiVersion.value = v.apiVersion
-  const version = v.version.includes('sing-box') ? v.version : `sing-box ${v.version}`
-  return { data: { version } }
-}
+export const mihomo = computed<[MIHOMO, string] | undefined>(() => {
+  if (core.value !== Core.Mihomo) return undefined
 
-export const fetchVersionAPI = () => {
-  if (isSingboxBackend.value) return fetchSingboxVersion()
-  singboxApiVersion.value = 0
-  return fetchClashVersion()
-}
+  const match = /(alpha-smart|alpha|beta|meta)-?(\w+)/.exec(version.value)
+  switch (match?.[1]) {
+    case 'alpha':
+      return [MIHOMO.Alpha, match[2] ?? version.value]
+    case 'alpha-smart':
+      return [MIHOMO.Smart, match[2] ?? version.value]
+    case 'meta':
+      return [MIHOMO.Meta, match[2] ?? version.value]
+    default:
+      return [MIHOMO.Meta, version.value]
+  }
+})
 
-const fetchSingboxStartedAt = async (): Promise<number> => {
-  const { getSingboxClient } = await import('@/api/singbox/client')
-  const client = getSingboxClient()?.client
-  if (!client) return 0
+export const restartCore = () => driver().system.restartCore()
+
+export const upgradeCore = (channel: 'release' | 'alpha' | 'auto') =>
+  driver().system.upgradeCore(channel)
+
+export const upgradeUI = () => driver().system.upgradeUI()
+
+const probeBackendVersion = async (backend: Backend) => {
+  const startAt = Date.now()
+  let versionString: string
+
   try {
-    const res = await client.getStartedAt({})
-    return Number(res.startedAt)
-  } catch {
-    return 0
-  }
-}
-
-watch(
-  activeBackend,
-  async (val) => {
-    if (val) {
-      const { data } = await fetchVersionAPI()
-
-      version.value = data?.version || ''
-      startedAt.value = isSingboxBackend.value ? await fetchSingboxStartedAt() : 0
-      if (isSingBoxCore.value || !checkUpgradeCore.value || activeBackend.value?.disableUpgradeCore)
-        return
-      isCoreUpdateAvailable.value = await fetchBackendUpdateAvailableAPI()
-
-      if (isCoreUpdateAvailable.value && autoUpgradeCore.value) {
-        upgradeCoreAPI('auto')
+    versionString = await driver().system.fetchVersion()
+  } catch (e) {
+    if (activeBackend.value?.uuid === backend.uuid) {
+      backendProbe.value = {
+        uuid: backend.uuid,
+        status: 'failed',
+        latency: 0,
+        message: getRequestErrorMessage(e),
       }
     }
-  },
-  { immediate: true },
-)
+    throw e
+  }
 
-const CACHE_DURATION = 1000 * 60 * 60
+  if (activeBackend.value?.uuid !== backend.uuid) return
 
-interface CacheEntry<T> {
-  timestamp: number
-  version: string
-  data: T
+  version.value = versionString
+  core.value = detectCore(version.value)
+
+  if (backend.type === 'dae') {
+    await fetchCapabilities()
+  }
+
+  backendProbe.value = {
+    uuid: backend.uuid,
+    status: 'connected',
+    latency: Date.now() - startAt,
+    message: '',
+  }
+
+  if (!can('coreUpdateCheck') || !checkUpgradeCore.value || backend.disableUpgradeCore) return
+
+  isCoreUpdateAvailable.value = await fetchIsCoreUpdateAvailable()
+
+  if (isCoreUpdateAvailable.value && autoUpgradeCore.value) {
+    upgradeCore('auto').catch(() => {})
+  }
 }
 
-async function fetchWithLocalCache<T>(url: string, version: string): Promise<T> {
-  const cacheKey = 'cache/' + url
-  const cacheRaw = localStorage.getItem(cacheKey)
+let probe: Promise<void> = Promise.resolve()
 
-  if (cacheRaw) {
-    try {
-      const cache: CacheEntry<T> = JSON.parse(cacheRaw)
-      const now = Date.now()
-
-      if (now - cache.timestamp < CACHE_DURATION && cache.version === version) {
-        return cache.data
-      } else {
-        localStorage.removeItem(cacheKey)
-      }
-    } catch (e) {
-      console.warn('Failed to parse cache for', url, e)
-    }
-  }
-
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Fetch failed: ${response.status} ${response.statusText}`)
-  }
-
-  const data: T = await response.json()
-  const newCache: CacheEntry<T> = {
-    timestamp: Date.now(),
-    version,
-    data,
-  }
-
-  localStorage.setItem(cacheKey, JSON.stringify(newCache))
-  return data
+export const coreReady = async () => {
+  await nextTick()
+  await probe
 }
 
-export const fetchIsUIUpdateAvailable = async () => {
+export const probeActiveBackend = () => {
+  const backend = activeBackend.value
+
+  resetCore()
+  resetCapabilities()
+  version.value = ''
+  isCoreUpdateAvailable.value = false
+  backendProbe.value = backend
+    ? { uuid: backend.uuid, status: 'probing', latency: 0, message: '' }
+    : undefined
+
+  probe = backend ? probeBackendVersion(backend).catch(() => {}) : Promise.resolve()
+  return probe
+}
+
+const fetchIsCoreUpdateAvailable = async () => {
+  const versionNumber = mihomo.value?.[1] ?? version.value
+  const { assets } = await fetchWithLocalCache<{ assets: { name: string }[] }>(
+    MIHOMO_CHANNEL[mihomo.value?.[0] ?? MIHOMO.Meta].check_update_url,
+    versionNumber,
+  )
+
+  return !assets.some(({ name }) => name.includes(versionNumber))
+}
+
+export const checkUIUpdate = async () => {
   const { tag_name } = await fetchWithLocalCache<{ tag_name: string }>(
     'https://api.github.com/repos/Zephyruso/zashboard/releases/latest',
     zashboardVersion.value,
   )
 
-  return Boolean(tag_name && tag_name !== `v${zashboardVersion.value}`)
-}
+  isUIUpdateAvailable.value = Boolean(tag_name && tag_name !== `v${zashboardVersion.value}`)
 
-const check = async (url: string, versionNumber: string) => {
-  const { assets } = await fetchWithLocalCache<{ assets: { name: string }[] }>(url, versionNumber)
-  const alreadyLatest = assets.some(({ name }) => name.includes(versionNumber))
-
-  return !alreadyLatest
-}
-
-export const fetchBackendUpdateAvailableAPI = async () => {
-  return await check(
-    MIHOMO_CHANNEL[mihomo.value?.[0] ?? MIHOMO.Meta].check_update_url,
-    mihomo.value?.[1] ?? version.value,
-  )
-}
-
-// 仪表盘(UI)更新检查,迁自 composables/settings.ts 的 useSettings。
-export const isUIUpdateAvailable = ref(false)
-
-export const checkUIUpdate = async () => {
-  isUIUpdateAvailable.value = await fetchIsUIUpdateAvailable()
   if (isUIUpdateAvailable.value && autoUpgradeDashboard.value) {
-    upgradeUIAPI()
+    upgradeUI().catch(() => {})
   }
 }
-
-// 内核 / UI 维护动作(Clash 专属,无后端分支),经版本域门面暴露给 view。
-export { restartCoreAPI, upgradeCoreAPI, upgradeUIAPI }

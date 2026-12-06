@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { useCalculateMaxProxies } from '@/composables/proxiesScroll'
-import { handlerProxySelect } from '@/assembly/proxies'
-import { proxyMap, proxyProviederList } from '@/assembly/proxies'
-import { computed } from 'vue'
-import ProxyNodeCard from './ProxyNodeCard.vue'
-import ProxyNodeGrid from './ProxyNodeGrid.vue'
+import { groupProxiesByProviderName } from '@/helper/render-proxies'
+import { computed, onBeforeUnmount, onBeforeUpdate, ref } from 'vue'
+import ProxiesContent from './ProxiesContent.vue'
 
 const props = defineProps<{
   name: string
@@ -12,73 +9,36 @@ const props = defineProps<{
   renderProxies: string[]
 }>()
 
-const groupedProxies = computed(() => {
-  const groupdProixes: Record<string, string[]> = {}
-  const providerKeys: string[] = []
+const groupedProxies = computed(() => groupProxiesByProviderName(props.renderProxies))
 
-  for (const proxy of props.renderProxies) {
-    const proxyNode = proxyMap.value[proxy]
-    const providerName =
-      proxyNode['provider-name'] ||
-      (proxyProviederList.value.find((group) => group.proxies.find((node) => node.name === proxy))
-        ?.name ??
-        '')
-
-    if (groupdProixes[providerName]) {
-      groupdProixes[providerName].push(proxy)
-    } else {
-      if (providerName === '') {
-        providerKeys.unshift('')
-      } else {
-        providerKeys.push(providerName)
-      }
-
-      groupdProixes[providerName] = [proxy]
-    }
+const sections = ref<(InstanceType<typeof ProxiesContent> | null)[]>([])
+const observer = new ResizeObserver(() => {
+  for (const section of sections.value) {
+    section?.syncScrollMargin()
   }
-
-  return providerKeys.map((providerName) => ({
-    providerName,
-    proxies: groupdProixes[providerName],
-  }))
 })
+const observedSections = new WeakSet<Element>()
+const observeSection = (el: Element | null) => {
+  if (!el || observedSections.has(el)) return
 
-const activeIndex = groupedProxies.value.reduce((acc, { proxies }) => {
-  const index = proxies.indexOf(props.now)
+  observedSections.add(el)
+  observer.observe(el)
+}
 
-  if (index !== -1) {
-    return acc + index
-  }
-  return acc + proxies.length
-}, 0)
-
-const { maxProxies } = useCalculateMaxProxies(props.renderProxies.length, activeIndex)
-
-const truncatedProxies = computed(() => {
-  let displayCount = 0
-  const truncatedProxies: { providerName: string; proxies: string[] }[] = []
-
-  for (const { providerName, proxies } of groupedProxies.value) {
-    if (displayCount + proxies.length > maxProxies.value) {
-      truncatedProxies.push({
-        providerName,
-        proxies: proxies.slice(0, maxProxies.value - displayCount),
-      })
-      break
-    } else {
-      truncatedProxies.push({ providerName, proxies })
-      displayCount += proxies.length
-    }
-  }
-  return truncatedProxies
+onBeforeUpdate(() => {
+  sections.value = []
+})
+onBeforeUnmount(() => {
+  observer.disconnect()
 })
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
     <div
-      v-for="({ providerName, proxies }, index) in truncatedProxies"
-      :key="index"
+      v-for="({ providerName, proxies }, index) in groupedProxies"
+      :key="providerName"
+      :ref="(el) => observeSection(el as Element | null)"
     >
       <p
         class="my-2 text-sm font-semibold"
@@ -86,16 +46,12 @@ const truncatedProxies = computed(() => {
       >
         {{ providerName }}
       </p>
-      <ProxyNodeGrid>
-        <ProxyNodeCard
-          v-for="node in proxies"
-          :key="node"
-          :name="node"
-          :group-name="name"
-          :active="node === now"
-          @click.stop="handlerProxySelect(name, node)"
-        />
-      </ProxyNodeGrid>
+      <ProxiesContent
+        :ref="(el) => (sections[index] = el as InstanceType<typeof ProxiesContent> | null)"
+        :name="name"
+        :now="now"
+        :render-proxies="proxies"
+      />
     </div>
   </div>
 </template>
