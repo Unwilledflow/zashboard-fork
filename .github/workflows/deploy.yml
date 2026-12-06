@@ -30,7 +30,11 @@ jobs:
           pnpm run build
 
       - name: Zip the dist folder
-        run: zip -r dist.zip dist
+        run: |
+          zip -r dist.zip dist
+          # Flat bundle: index.html at the archive root. Some external-ui
+          # extractors keep the top-level folder, which breaks serving.
+          cd dist && zip -r ../zashboard.zip .
 
       # Static site, served from https://<owner>.github.io/<repo>/
       - name: Deploy to gh-pages 🚀
@@ -54,5 +58,7 @@ jobs:
 
             - `dist.zip` — unpacked dashboard bundle for Clash/mihomo/sing-box `external-ui`
             - gh-pages branch — same build served as a static site
-          files: dist.zip
+          files: |
+            dist.zip
+            zashboard.zip
           make_latest: true
