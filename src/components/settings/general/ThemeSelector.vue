@@ -33,10 +33,15 @@ const themes = computed(() => {
 
   return ALL_THEME
 })
+const THEME_LABELS: Record<string, string> = {
+  'light-miuix': 'Miuix Light',
+  'dark-miuix': 'Miuix Dark',
+}
+
 const themeOptions = computed(() =>
   themes.value.map((value) => ({
     value,
-    label: value,
+    label: THEME_LABELS[value] ?? value,
     theme: value,
   })),
 )

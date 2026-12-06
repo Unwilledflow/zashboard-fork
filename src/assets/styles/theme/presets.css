@@ -209,3 +209,69 @@
   --depth: 1;
   --noise: 0;
 }
+
+/* Miuix / HyperOS 主题：色值与圆角对齐 compose-miuix-ui/miuix v0.9.4 的 lightColorScheme / darkColorScheme */
+@plugin 'daisyui/theme' {
+  name: 'light-miuix';
+  --color-base-100: #ffffff;
+  --color-base-200: #f2f2f2;
+  --color-base-300: #e8e8e8;
+  --color-base-content: #000000;
+  --color-primary: #3482ff;
+  --color-primary-content: #ffffff;
+  --color-secondary: #e6e6e6;
+  --color-secondary-content: #303030;
+  --color-accent: #eaf2ff;
+  --color-accent-content: #3482ff;
+  --color-neutral: #303030;
+  --color-neutral-content: #f7f7f7;
+  --color-info: #3482ff;
+  --color-info-content: #ffffff;
+  --color-success: #4caf50;
+  --color-success-content: #ffffff;
+  --color-warning: #f0a020;
+  --color-warning-content: #ffffff;
+  --color-error: #e94634;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'dark-miuix';
+  --color-base-100: #2a2a2a;
+  --color-base-200: #1b1b1b;
+  --color-base-300: #3a3a3a;
+  --color-base-content: #f2f2f2;
+  --color-primary: #277af7;
+  --color-primary-content: #ffffff;
+  --color-secondary: #4a4a4a;
+  --color-secondary-content: #e6e6e6;
+  --color-accent: #2b3b54;
+  --color-accent-content: #6fa8ff;
+  --color-neutral: #3a3a3a;
+  --color-neutral-content: #e9e9e9;
+  --color-info: #277af7;
+  --color-info-content: #ffffff;
+  --color-success: #3dcc63;
+  --color-success-content: #10270f;
+  --color-warning: #f5b333;
+  --color-warning-content: #2e1d00;
+  --color-error: #f12522;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+  color-scheme: dark;
+}

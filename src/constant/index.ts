@@ -328,6 +328,8 @@ export const DETAILED_CARD_STYLE = [
 export const ALL_THEME = [
   'light',
   'dark',
+  'light-miuix',
+  'dark-miuix',
   'light-neutral',
   'dark-neutral',
   ...(window.ksu ? ['light-monet', 'dark-monet'] : []),
@@ -386,6 +388,7 @@ export enum IP_INFO_API {
   IPSB = 'ip.sb',
   IPWHOIS = 'ipwho.is',
   IPAPI = 'ipapi.is',
+  VPNDETECTION = 'vpndetection.io',
 }
 
 export const GEOIP_COUNTRY_DATABASE_URL =

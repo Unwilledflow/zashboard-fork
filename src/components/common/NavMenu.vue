@@ -108,8 +108,15 @@ const indicatorStyle = ref({
 })
 const { showTip } = useTooltip()
 
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 const clickHandler = (item: NavMenuItem) => {
-  playing.add(item.key)
+  // 动画被 reduced-motion 关掉时不会触发 animationend，这里直接不进入 playing，
+  // 否则 key 会永久留在集合里（issue #819）。
+  if (!prefersReducedMotion()) playing.add(item.key)
   if (!item.to) emit('select', item.key)
 }
 
