@@ -1,7 +1,7 @@
 import DaeLogo from '@/assets/images/dae.jpg'
 import HonkLogo from '@/assets/images/honk.svg'
 import MetacubexLogo from '@/assets/images/metacubex.jpg'
-import { MIHOMO, MIHOMO_CHANNEL } from '@/constant'
+import { MIHOMO, MIHOMO_CHANNEL, ZASHBOARD_RELEASE_API, ZASHBOARD_UI_ZIP_URL } from '@/constant'
 import { fetchWithLocalCache } from '@/helper/cache'
 import { getRequestErrorMessage } from '@/helper/request-error'
 import { autoUpgradeCore, autoUpgradeDashboard, checkUpgradeCore } from '@/store/settings'
@@ -68,7 +68,7 @@ export const restartCore = () => driver().system.restartCore()
 export const upgradeCore = (channel: 'release' | 'alpha' | 'auto') =>
   driver().system.upgradeCore(channel)
 
-export const upgradeUI = () => driver().system.upgradeUI()
+export const upgradeUI = () => driver().system.upgradeUI(ZASHBOARD_UI_ZIP_URL)
 
 const probeBackendVersion = async (backend: Backend) => {
   const startAt = Date.now()
@@ -147,7 +147,7 @@ const fetchIsCoreUpdateAvailable = async () => {
 
 export const checkUIUpdate = async () => {
   const { tag_name } = await fetchWithLocalCache<{ tag_name: string }>(
-    'https://api.github.com/repos/Zephyruso/zashboard/releases/latest',
+    ZASHBOARD_RELEASE_API,
     zashboardVersion.value,
   )
 

@@ -45,13 +45,17 @@ jobs:
           publish_branch: gh-pages
           force_orphan: true
 
+      - name: Resolve release tag
+        id: release_tag
+        run: echo "name=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
       # Stable asset URL:
       #   https://github.com/<owner>/<repo>/releases/latest/download/dist.zip
       # This is what a mihomo/sing-box client uses as its dashboard update URL.
       - name: Publish dist.zip to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: ${{ steps.release_tag.outputs.name }}
           name: Latest dashboard build
           body: |
             Automated build of the latest `main`.

@@ -415,6 +415,12 @@ export enum OVERVIEW_CARD {
   HonkStatsCard = 'HonkStatsCard',
 }
 
+export const ZASHBOARD_REPO = 'Unwilledflow/zashboard-fork'
+export const ZASHBOARD_REPO_URL = `https://github.com/${ZASHBOARD_REPO}`
+export const ZASHBOARD_RELEASE_API = `https://api.github.com/repos/${ZASHBOARD_REPO}/releases/latest`
+// Flat archive (index.html at root) published by .github/workflows/deploy.yml
+export const ZASHBOARD_UI_ZIP_URL = `${ZASHBOARD_REPO_URL}/releases/latest/download/zashboard.zip`
+
 export enum MIHOMO {
   Meta = 'meta',
   Alpha = 'alpha',

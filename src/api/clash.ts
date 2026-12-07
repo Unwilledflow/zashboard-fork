@@ -249,8 +249,8 @@ export const restartCoreAPI = () => {
   return axios.post('/restart')
 }
 
-export const upgradeUIAPI = () => {
-  return axios.post('/upgrade/ui')
+export const upgradeUIAPI = (url?: string) => {
+  return url ? axios.post(`/upgrade/ui?url=${encodeURIComponent(url)}`) : axios.post('/upgrade/ui')
 }
 
 export const getStorageAPI = () => {
