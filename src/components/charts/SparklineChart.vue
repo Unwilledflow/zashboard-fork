@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import { echarts, useChartTheme, useEChart, type EChartOption } from '@/composables/use-echart'
+import { useChartTheme, useEChart, type EChartOption } from '@/composables/use-echart'
 import { computed, ref } from 'vue'
 import type { ChartPoint, ChartTooltipParam } from './chart-types'
 import { getChartPointValue } from './chart-types'
@@ -102,10 +102,17 @@ const options = computed<EChartOption>(() => {
         color: lineColor,
         emphasis: { disabled: true },
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: lineColor },
-            { offset: 1, color: areaColor },
-          ]),
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: lineColor },
+              { offset: 1, color: areaColor },
+            ],
+          },
         },
       },
     ],

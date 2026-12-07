@@ -88,4 +88,32 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Split the rarely-changing dependencies out of the app chunk. The single
+        // pre-split bundle was ~2.1 MiB, so every UI tweak forced clients to
+        // re-download the whole thing; vendor chunks stay in the PWA cache instead.
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return
+
+          if (id.includes('echarts') || id.includes('zrender')) return 'echarts'
+          if (id.includes('/three/')) return 'three'
+
+          if (
+            id.includes('/vue/') ||
+            id.includes('@vue/') ||
+            id.includes('vue-router') ||
+            id.includes('vue-i18n') ||
+            id.includes('@vueuse/') ||
+            id.includes('vue-demi')
+          ) {
+            return 'vue-vendor'
+          }
+
+          return 'vendor'
+        },
+      },
+    },
+  },
 })

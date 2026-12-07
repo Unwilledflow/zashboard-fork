@@ -44,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { echarts, useChartTheme, useEChart, type EChartOption } from '@/composables/use-echart'
+import { useChartTheme, useEChart, type EChartOption } from '@/composables/use-echart'
 import { PauseCircleIcon, PlayCircleIcon } from '@heroicons/vue/24/outline'
 import { computed, ref } from 'vue'
 import type { ChartSeries, ChartTooltipParam } from './chart-types'
@@ -153,10 +153,17 @@ const options = computed<EChartOption>(() => {
         emphasis: { disabled: true },
         lineStyle: { width: 1 },
         areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: lineColor },
-            { offset: 1, color: areaColor },
-          ]),
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: lineColor },
+              { offset: 1, color: areaColor },
+            ],
+          },
         },
       }
     }),

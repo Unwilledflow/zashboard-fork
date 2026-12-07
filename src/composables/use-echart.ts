@@ -2,21 +2,28 @@ import { themeColorScheme, type ThemeColorScheme } from '@/helper/theme'
 import { isMiddleScreen } from '@/helper/utils'
 import { emoji, font } from '@/store/settings'
 import { useElementSize } from '@vueuse/core'
-import { BarChart, LineChart, SankeyChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
-import * as echarts from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
 import { debounce } from 'lodash'
 import type { ComputedRef, Ref } from 'vue'
 import { nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 
-echarts.use([BarChart, LineChart, SankeyChart, GridComponent, TooltipComponent, CanvasRenderer])
+import type * as echartsCore from 'echarts/core'
 
-export type EChart = echarts.ECharts
-export type EChartOption = echarts.EChartsCoreOption
+export type EChart = echartsCore.ECharts
+export type EChartOption = echartsCore.EChartsCoreOption
+
+type EChartsModule = (typeof import('@/helper/echarts-runtime'))['echarts']
+
+let echartsModulePromise: Promise<EChartsModule> | undefined
+
+// echarts is only needed by the Overview page charts, so it is pulled in on
+// first chart mount instead of riding along in the entry chunk.
+const loadECharts = (): Promise<EChartsModule> => {
+  echartsModulePromise ??= import('@/helper/echarts-runtime').then((m) => m.echarts)
+
+  return echartsModulePromise
+}
 
 type ChartElementRef = Ref<HTMLElement | null | undefined>
-
 export interface ChartTheme {
   seriesPrimary: string
   seriesPrimaryMuted: string
@@ -87,6 +94,7 @@ export const useEChart = (
   const { width, height } = useElementSize(chartRef)
   let removeInitListeners: (() => void) | undefined
   let touchTarget: HTMLElement | null = null
+  let disposed = false
 
   const render = () => {
     if (!chart.value || paused?.value) return
@@ -130,16 +138,22 @@ export const useEChart = (
     watch(isEmpty, render)
   }
 
-  onMounted(() => {
-    if (!chartRef.value) return
+  onMounted(async () => {
+    const target = chartRef.value
+    if (!target) return
 
-    chart.value = echarts.init(chartRef.value)
+    const echarts = await loadECharts()
+    // The component may have unmounted while echarts was being fetched.
+    if (disposed || !target.isConnected) return
+
+    chart.value = echarts.init(target)
     removeInitListeners = onInit?.(chart.value) || undefined
     syncTouchListener()
     render()
   })
 
   onUnmounted(() => {
+    disposed = true
     resize.cancel()
     removeTouchListener()
     removeInitListeners?.()
@@ -156,5 +170,3 @@ export const useEChart = (
     },
   }
 }
-
-export { echarts }

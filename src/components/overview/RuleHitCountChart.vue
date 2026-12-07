@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { escapeChartHtml } from '@/components/charts/chart-tooltip'
-import { useChartTheme, useEChart, echarts, type EChartOption } from '@/composables/use-echart'
+import { useChartTheme, useEChart, type EChartOption } from '@/composables/use-echart'
 import { isMiddleScreen } from '@/helper/utils'
 import { rules } from '@/assembly/rules'
 import { PauseCircleIcon, PlayCircleIcon } from '@heroicons/vue/24/outline'
@@ -119,10 +119,17 @@ const options = computed<EChartOption>(() => {
         type: 'bar',
         data: barData.value.map((item) => item.value),
         itemStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: barTopColor },
-            { offset: 1, color: barBottomColor },
-          ]),
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: barTopColor },
+              { offset: 1, color: barBottomColor },
+            ],
+          },
           borderRadius: [4, 4, 0, 0],
         },
         label: {
